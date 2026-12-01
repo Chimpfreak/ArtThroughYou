@@ -211,17 +211,18 @@
 .sponsor-badge:hover{opacity:.86}
 .sponsor-label{font:8.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .sponsor-logo{display:block;width:auto;object-fit:contain}
+.topbar{min-height:84px;height:auto;padding:12px 0}
 .sponsor-topbar{padding-left:20px;border-left:1px solid var(--line)}
-.sponsor-topbar .sponsor-logo{height:35px}
+.sponsor-topbar .sponsor-logo{height:48px}
 .hero-bottom{align-items:center}
-.sponsor-hero{gap:9px}
-.sponsor-hero .sponsor-logo{height:28px}
-.sponsor-footer{gap:10px}
-.sponsor-footer .sponsor-logo{height:32px}
+.sponsor-hero{gap:10px}
+.sponsor-hero .sponsor-logo{height:40px}
+.sponsor-footer{gap:12px}
+.sponsor-footer .sponsor-logo{height:44px}
 .products-heading-aside{max-width:400px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 .products-heading-aside p{color:var(--muted);font-size:13px;line-height:1.8;margin:0}
-.sponsor-section{padding:10px 16px;border:1px solid #d1cabd;background:#ece6db;gap:12px}
-.sponsor-section .sponsor-logo{height:36px}
+.sponsor-section{padding:12px 18px;border:1px solid #d1cabd;background:#ece6db;gap:14px}
+.sponsor-section .sponsor-logo{height:52px}
 
 @media(max-width:960px){
   .sponsor-topbar .sponsor-label{display:none}
@@ -231,14 +232,15 @@
   .footer{flex-wrap:wrap;gap:16px 24px}
 }
 @media(max-width:520px){
+  .topbar{min-height:68px;padding:10px 0}
   .brand-lockup{gap:9px}
   .brand-emblem{width:31px;height:31px;flex:0 0 31px}
   .brand-wordmark strong{font-size:15px}
   .brand-wordmark small{display:none}
   .sponsor-topbar{padding-left:10px}
-  .sponsor-topbar .sponsor-logo{height:23px}
-  .sponsor-hero .sponsor-logo{height:20px}
-  .sponsor-footer .sponsor-logo{height:22px}
+  .sponsor-topbar .sponsor-logo{height:32px}
+  .sponsor-hero .sponsor-logo{height:28px}
+  .sponsor-footer .sponsor-logo{height:34px}
   .footer{flex-direction:column;align-items:flex-start;gap:14px}
 }
 

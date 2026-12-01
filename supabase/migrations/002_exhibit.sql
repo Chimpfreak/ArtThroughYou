@@ -27,6 +27,8 @@ create index if not exists exhibit_artworks_approved_at_idx
 create index if not exists exhibit_artworks_era_idx
   on public.exhibit_artworks (era_id, approved_at desc);
 
--- Enable Row Level Security. Access through Next.js Route Handlers uses SUPABASE_SERVICE_ROLE_KEY,
--- which bypasses RLS while enforcing per-session manage_token checks server-side.
+-- Enable Row Level Security so public browser/anon keys cannot bypass /api/exhibit.
+-- The Next.js server uses SUPABASE_SECRET_KEY (sb_secret_...) or SUPABASE_SERVICE_ROLE_KEY,
+-- which runs as service_role (BYPASSRLS) while enforcing per-session manage_token checks server-side.
 alter table public.exhibit_artworks enable row level security;
+grant all on table public.exhibit_artworks to service_role;

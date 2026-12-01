@@ -117,15 +117,69 @@ function rowToPublicEntry(row: SupabaseRow): ExhibitEntry {
   };
 }
 
-function getSupabaseClient(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)?.trim();
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+function classifySupabaseKey(key: string): 'secret' | 'public' {
+  if (key.startsWith('sb_secret_')) return 'secret';
+  if (key.startsWith('sb_publishable_')) return 'public';
+  const parts = key.split('.');
+  if (parts.length === 3) {
+    try {
+      const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as { role?: string };
+      if (payload.role === 'service_role') return 'secret';
+    } catch {
+      /* not a standard JWT */
+    }
+  }
+  return 'public';
+}
+
+function resolveSupabaseConfig(): { url: string; key: string; keyType: 'secret' | 'public' } | null {
+  const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)?.trim();
+  const candidates = [
+    process.env.SUPABASE_SECRET_KEY,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    process.env.SUPABASE_SERVICE_KEY,
+    process.env.SUPABASE_ANON_KEY,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY
+  ]
+    .map(value => value?.trim())
+    .filter((value): value is string => Boolean(value));
+
+  if (!url || candidates.length === 0) return null;
+
+  const secretKey = candidates.find(candidate => classifySupabaseKey(candidate) === 'secret');
+  const key = secretKey ?? candidates[0];
+  return { url, key, keyType: classifySupabaseKey(key) };
+}
+
+function getSupabaseClient(): { client: SupabaseClient; keyType: 'secret' | 'public' } | null {
+  const cfg = resolveSupabaseConfig();
+  if (!cfg) return null;
+  return {
+    client: createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: false } }),
+    keyType: cfg.keyType
+  };
 }
 
 export function getExhibitStorageMode(): ExhibitStorageMode {
-  return getSupabaseClient() ? 'supabase' : 'local';
+  return resolveSupabaseConfig() ? 'supabase' : 'local';
+}
+
+export function getSupabaseAuthKind(): 'secret' | 'public' | 'none' {
+  return resolveSupabaseConfig()?.keyType ?? 'none';
+}
+
+function formatSupabaseError(action: string, error: { message?: string; code?: string } | null | undefined, keyType: 'secret' | 'public'): string {
+  const raw = error?.message || 'unknown error';
+  const isRls = error?.code === '42501' || /row-level security/i.test(raw);
+  if (isRls) {
+    if (keyType === 'public') {
+      return `Could not ${action} (${raw}). Server is using a public/anon key instead of a secret/service_role key. Set SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY) in your environment variables using the Secret key (sb_secret_...) or legacy service_role key from Supabase → Project Settings → API Keys, then redeploy.`;
+    }
+    return `Could not ${action} (${raw}). Confirm your Supabase Secret/service_role key is active and supabase/migrations/002_exhibit.sql has been applied.`;
+  }
+  return `Could not ${action} (${raw}).`;
 }
 
 let localStorePath: string | null = null;
@@ -172,9 +226,9 @@ async function writeLocalRecords(records: StoredExhibitRecord[]): Promise<void> 
 }
 
 export async function listExhibitEntries(eraId?: EraId): Promise<ExhibitEntry[]> {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    let query = supabase
+  const sb = getSupabaseClient();
+  if (sb) {
+    let query = sb.client
       .from('exhibit_artworks')
       .select('id,visitor_name,era_id,era_name,era_period,persona_title,goal_title,goal_phrase,core_quality,explanation,image_url,image_source,chapter_art,approved,approved_at')
       .eq('approved', true)
@@ -183,7 +237,7 @@ export async function listExhibitEntries(eraId?: EraId): Promise<ExhibitEntry[]>
     if (eraId) query = query.eq('era_id', eraId);
     const { data, error } = await query;
     if (error) {
-      throw new ExhibitStoreError(`Could not load Exhibit artworks from Supabase (${error.message}). Make sure supabase/migrations/002_exhibit.sql has been applied.`, 502);
+      throw new ExhibitStoreError(formatSupabaseError('load Exhibit artworks from Supabase', error, sb.keyType), 502);
     }
     return (data as SupabaseRow[]).map(rowToPublicEntry);
   }
@@ -208,23 +262,23 @@ export async function upsertExhibitEntry(submission: ExhibitSubmission): Promise
   const now = new Date().toISOString();
   const tokenHash = hashToken(submission.manageToken);
 
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    const { data: existing, error: fetchError } = await supabase
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data: existing, error: fetchError } = await sb.client
       .from('exhibit_artworks')
       .select('id,manage_token,approved_at')
       .eq('session_id', submission.sessionId)
       .maybeSingle();
 
     if (fetchError) {
-      throw new ExhibitStoreError(`Could not verify Exhibit entry (${fetchError.message}).`, 502);
+      throw new ExhibitStoreError(formatSupabaseError('verify Exhibit entry', fetchError, sb.keyType), 502);
     }
 
     if (existing) {
       if (!existing.manage_token || !tokensMatch(existing.manage_token, submission.manageToken)) {
         throw new ExhibitStoreError('You are not authorised to modify this Exhibit artwork.', 403);
       }
-      const { data: updated, error: updateError } = await supabase
+      const { data: updated, error: updateError } = await sb.client
         .from('exhibit_artworks')
         .update({
           visitor_name: submission.visitorName,
@@ -247,12 +301,12 @@ export async function upsertExhibitEntry(submission: ExhibitSubmission): Promise
         .single();
 
       if (updateError || !updated) {
-        throw new ExhibitStoreError(`Could not update Exhibit artwork (${updateError?.message || 'unknown error'}).`, 502);
+        throw new ExhibitStoreError(formatSupabaseError('update Exhibit artwork', updateError, sb.keyType), 502);
       }
       return rowToPublicEntry(updated as SupabaseRow);
     }
 
-    const { data: inserted, error: insertError } = await supabase
+    const { data: inserted, error: insertError } = await sb.client
       .from('exhibit_artworks')
       .insert({
         session_id: submission.sessionId,
@@ -277,7 +331,7 @@ export async function upsertExhibitEntry(submission: ExhibitSubmission): Promise
       .single();
 
     if (insertError || !inserted) {
-      throw new ExhibitStoreError(`Could not save Exhibit artwork (${insertError?.message || 'unknown error'}).`, 502);
+      throw new ExhibitStoreError(formatSupabaseError('save Exhibit artwork', insertError, sb.keyType), 502);
     }
     return rowToPublicEntry(inserted as SupabaseRow);
   }
@@ -340,27 +394,27 @@ export async function upsertExhibitEntry(submission: ExhibitSubmission): Promise
 }
 
 export async function deleteExhibitEntry(sessionId: string, manageToken: string): Promise<boolean> {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    const { data: existing, error: fetchError } = await supabase
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data: existing, error: fetchError } = await sb.client
       .from('exhibit_artworks')
       .select('id,manage_token')
       .eq('session_id', sessionId)
       .maybeSingle();
 
     if (fetchError) {
-      throw new ExhibitStoreError(`Could not find Exhibit artwork (${fetchError.message}).`, 502);
+      throw new ExhibitStoreError(formatSupabaseError('find Exhibit artwork', fetchError, sb.keyType), 502);
     }
     if (!existing) return false;
     if (!existing.manage_token || !tokensMatch(existing.manage_token, manageToken)) {
       throw new ExhibitStoreError('You are not authorised to remove this Exhibit artwork.', 403);
     }
-    const { error: deleteError } = await supabase
+    const { error: deleteError } = await sb.client
       .from('exhibit_artworks')
       .delete()
       .eq('id', existing.id);
     if (deleteError) {
-      throw new ExhibitStoreError(`Could not remove Exhibit artwork (${deleteError.message}).`, 502);
+      throw new ExhibitStoreError(formatSupabaseError('remove Exhibit artwork', deleteError, sb.keyType), 502);
     }
     return true;
   }

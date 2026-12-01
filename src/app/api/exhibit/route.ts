@@ -4,6 +4,7 @@ import {
   ExhibitStoreError,
   deleteExhibitEntry,
   getExhibitStorageMode,
+  getSupabaseAuthKind,
   isValidExhibitImageUrl,
   listExhibitEntries,
   upsertExhibitEntry
@@ -67,7 +68,7 @@ export async function GET(req: Request) {
 
     const entries = await listExhibitEntries(eraId);
     return NextResponse.json(
-      { entries, total: entries.length, storage: getExhibitStorageMode() },
+      { entries, total: entries.length, storage: getExhibitStorageMode(), supabaseAuth: getSupabaseAuthKind() },
       { headers: NO_STORE_HEADERS }
     );
   } catch (error) {

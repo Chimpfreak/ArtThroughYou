@@ -47,6 +47,7 @@ export default function Home() {
   const [exhibitPreview, setExhibitPreview] = useState<ExhibitEntry[]>([]);
   const [exhibitTotal, setExhibitTotal] = useState(0);
   const syncedChapterSigRef = useRef('');
+  const exhibitSyncInFlightRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -76,9 +77,10 @@ export default function Home() {
     }
   }, [session]);
 
-  const loadExhibitPreview = useCallback(async () => {
+  const loadExhibitPreview = useCallback(async (fresh = false) => {
     try {
-      const res = await fetch('/api/exhibit', { cache: 'no-store' });
+      const url = fresh ? '/api/exhibit?limit=4&offset=0&fresh=1' : '/api/exhibit?limit=4&offset=0';
+      const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data?.entries)) {
@@ -191,18 +193,20 @@ export default function Home() {
   /** Builds and submits an approved artwork entry (main painted future + all 5 era chapter artworks) to the public Exhibit. */
   const submitToExhibit = useCallback(async (s: PortraitSession, p: CharacterProfile, silent = false) => {
     if (!s.portraitUrl) return;
+    if (silent && exhibitSyncInFlightRef.current) return;
+    exhibitSyncInFlightRef.current = true;
     const token = s.manageToken || uid();
     if (!silent) { setExhibitSaving(true); setExhibitError(''); }
 
     try {
-      const preparedImage = await prepareExhibitImage(s.portraitUrl, 960, 0.84);
+      const preparedImage = await prepareExhibitImage(s.portraitUrl, 800, 0.8);
       const allMade = madeChoices(s.answers);
       const fallbackSource = aiMode ? 'unavailable' : 'demo';
       const chapterArt: ExhibitChapterArt[] = await Promise.all(
         allMade.map(async m => {
           const generated = s.chapterArt?.[m.eraId]?.choiceId === m.choice.id ? s.chapterArt[m.eraId].url : null;
           const imageUrl = generated
-            ? await prepareExhibitImage(generated, 560, 0.8)
+            ? await prepareExhibitImage(generated, 440, 0.76)
             : makeFallbackChapterArt(m.eraId, m.choice.title, `${s.id}-${m.eraId}-${m.choice.id}`);
           return {
             eraId: m.eraId,
@@ -251,13 +255,14 @@ export default function Home() {
         : cur);
       if (!silent) {
         setNotice(s.exhibitApproved ? 'Your Exhibit artworks have been updated.' : 'Your artworks are now on display in the Exhibit.');
-        void loadExhibitPreview();
+        void loadExhibitPreview(true);
       }
     } catch (error) {
       if (!silent) {
         setExhibitError(error instanceof Error ? error.message : 'Could not publish your artworks right now.');
       }
     } finally {
+      exhibitSyncInFlightRef.current = false;
       if (!silent) setExhibitSaving(false);
     }
   }, [aiMode, loadExhibitPreview]);
@@ -287,7 +292,7 @@ export default function Home() {
         ? { ...cur, exhibitApproved: false, exhibitEntryId: undefined, exhibitPublishedUrl: undefined }
         : cur);
       setNotice('Your artwork has been removed from the Exhibit.');
-      void loadExhibitPreview();
+      void loadExhibitPreview(true);
     } catch (error) {
       setExhibitError(error instanceof Error ? error.message : 'Could not update your Exhibit approval right now.');
     } finally {
@@ -295,15 +300,20 @@ export default function Home() {
     }
   };
 
-  // If background chapter artworks finish after the visitor already approved this exact portrait, sync them quietly.
+  // If background chapter artworks finish after the visitor already approved this exact portrait,
+  // debounce and sync them in a single quiet update instead of firing one POST per chapter.
   useEffect(() => {
     if (!session || !profile || !session.exhibitApproved || !session.portraitUrl) return;
     if (session.exhibitPublishedUrl !== session.portraitUrl || exhibitSaving || generating) return;
     const readyMade = madeChoices(session.answers).filter(m => session.chapterArt?.[m.eraId]?.choiceId === m.choice.id);
     const sig = `${session.id}:${readyMade.map(m => `${m.eraId}-${m.choice.id}`).join(',')}`;
     if (readyMade.length > 0 && sig !== syncedChapterSigRef.current) {
-      syncedChapterSigRef.current = sig;
-      void submitToExhibit(session, profile, true);
+      const timer = window.setTimeout(() => {
+        if (exhibitSyncInFlightRef.current) return;
+        syncedChapterSigRef.current = sig;
+        void submitToExhibit(session, profile, true);
+      }, 1500);
+      return () => window.clearTimeout(timer);
     }
   }, [session, profile, exhibitSaving, generating, submitToExhibit]);
 
@@ -372,7 +382,7 @@ export default function Home() {
                   <span>{entry.eraName.toUpperCase()}</span>
                 </div>
                 <div className="exhibit-canvas">
-                  <img src={entry.imageUrl} alt={`${entry.goalTitle}, painted for ${entry.visitorName}`} loading="lazy" />
+                  <img src={entry.imageUrl} alt={`${entry.goalTitle}, painted for ${entry.visitorName}`} loading="lazy" decoding="async" />
                 </div>
                 <div className="frame-bottom">
                   <span>{entry.goalTitle.toUpperCase()}</span>
@@ -381,7 +391,7 @@ export default function Home() {
                 {entry.chapterArt.length > 0 && (
                   <div className="exhibit-preview-chapters" aria-label={`${entry.chapterArt.length} chapter artworks`}>
                     {entry.chapterArt.map(ch => (
-                      <img key={ch.eraId} src={ch.imageUrl} alt={`${ch.eraName}: ${ch.choiceTitle}`} loading="lazy" />
+                      <img key={ch.eraId} src={ch.imageUrl} alt={`${ch.eraName}: ${ch.choiceTitle}`} loading="lazy" decoding="async" />
                     ))}
                   </div>
                 )}

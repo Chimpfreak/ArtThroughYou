@@ -73,3 +73,21 @@ export type ExhibitSubmission = {
   chapterArt?: ExhibitChapterArt[];
   approved: true;
 };
+
+/** Counts of approved Exhibit showcases per matched era (1–5). */
+export type ExhibitEraCounts = Record<EraId, number>;
+
+/** Paginated response returned by the Exhibit store and GET /api/exhibit. */
+export type ExhibitPageResult = {
+  entries: ExhibitEntry[];
+  /** Total approved showcases across all eras. */
+  total: number;
+  /** Total approved showcases matching the active era filter. */
+  filteredTotal: number;
+  /** Per-era showcase counts across the entire Exhibit archive. */
+  eraCounts: ExhibitEraCounts;
+  /** True when more showcases exist beyond offset + entries.length. */
+  hasMore: boolean;
+  offset: number;
+  limit: number;
+};

@@ -1,15 +1,20 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
+  DEFAULT_EXHIBIT_PAGE_SIZE,
   ExhibitStoreError,
+  MAX_EXHIBIT_PAGE_SIZE,
   deleteExhibitEntry,
   getExhibitStorageMode,
   getSupabaseAuthKind,
   isValidExhibitImageUrl,
-  listExhibitEntries,
+  listExhibitPage,
   upsertExhibitEntry
 } from '@/lib/exhibit-store';
 import type { EraId } from '@/lib/quiz';
+
+export const runtime = 'nodejs';
+export const maxDuration = 30;
 
 const eraIdSchema = z.union([
   z.literal(1),
@@ -52,10 +57,12 @@ const deleteSchema = z.object({
 });
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
+const CDN_CACHE_HEADERS = { 'Cache-Control': 'public, max-age=0, s-maxage=10, stale-while-revalidate=30' };
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
+    const fresh = searchParams.get('fresh') === '1';
     const eraParam = searchParams.get('era');
     let eraId: EraId | undefined;
     if (eraParam !== null && eraParam !== '') {
@@ -66,10 +73,33 @@ export async function GET(req: Request) {
       eraId = parsed as EraId;
     }
 
-    const entries = await listExhibitEntries(eraId);
+    const limitParam = searchParams.get('limit');
+    let limit = DEFAULT_EXHIBIT_PAGE_SIZE;
+    if (limitParam !== null && limitParam !== '') {
+      const parsed = Number(limitParam);
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_EXHIBIT_PAGE_SIZE) {
+        return NextResponse.json(
+          { error: `Invalid limit (must be between 1 and ${MAX_EXHIBIT_PAGE_SIZE}).` },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      limit = parsed;
+    }
+
+    const offsetParam = searchParams.get('offset');
+    let offset = 0;
+    if (offsetParam !== null && offsetParam !== '') {
+      const parsed = Number(offsetParam);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100_000) {
+        return NextResponse.json({ error: 'Invalid offset.' }, { status: 400, headers: NO_STORE_HEADERS });
+      }
+      offset = parsed;
+    }
+
+    const page = await listExhibitPage({ eraId, limit, offset, fresh });
     return NextResponse.json(
-      { entries, total: entries.length, storage: getExhibitStorageMode(), supabaseAuth: getSupabaseAuthKind() },
-      { headers: NO_STORE_HEADERS }
+      { ...page, storage: getExhibitStorageMode(), supabaseAuth: getSupabaseAuthKind() },
+      { headers: fresh ? NO_STORE_HEADERS : CDN_CACHE_HEADERS }
     );
   } catch (error) {
     const status = error instanceof ExhibitStoreError ? error.status : 500;

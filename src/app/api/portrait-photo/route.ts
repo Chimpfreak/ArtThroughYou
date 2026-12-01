@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { generateCloudflareImageFromReference } from '@/lib/cloudflare-ai';
+import { CloudflareAIError, generateCloudflareImageFromReference } from '@/lib/cloudflare-ai';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -51,9 +51,10 @@ export async function POST(req: Request) {
       { headers: NO_STORE }
     );
   } catch (e) {
+    const status = e instanceof CloudflareAIError ? e.status : 502;
     return NextResponse.json(
       { error: e instanceof Error ? e.message : 'AI face portrait generation failed.' },
-      { status: 502, headers: NO_STORE }
+      { status, headers: NO_STORE }
     );
   }
 }

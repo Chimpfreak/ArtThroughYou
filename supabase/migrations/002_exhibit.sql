@@ -32,3 +32,15 @@ create index if not exists exhibit_artworks_era_idx
 -- which runs as service_role (BYPASSRLS) while enforcing per-session manage_token checks server-side.
 alter table public.exhibit_artworks enable row level security;
 grant all on table public.exhibit_artworks to service_role;
+
+-- Public Storage bucket for Exhibit artwork files (also auto-created by the server on first upload).
+-- Storing binary JPEGs in Storage keeps Postgres under ~2 MB and responses well under Vercel's 4.5 MB cap at 500+ exhibits.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'exhibit-artworks',
+  'exhibit-artworks',
+  true,
+  3145728,
+  array['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']
+)
+on conflict (id) do nothing;

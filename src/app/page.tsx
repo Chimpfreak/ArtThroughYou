@@ -138,7 +138,9 @@ export default function Home() {
     const m = madeChoices(s.answers).find(x => x.eraId === eraId);
     if (!m || !aiMode || s.chapterArt?.[eraId]?.choiceId === m.choice.id) return;
     const data = await fetch('/api/artwork', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: chapterArtPrompt(m) })
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: chapterArtPrompt(m), kind: 'chapter' })
     }).then(r => r.ok ? r.json() : null).catch(() => null);
     if (typeof data?.dataUrl !== 'string') return;
     setSession(cur => cur && cur.id === s.id && cur.answers[chapterKey(eraId)] === m.choice.id
@@ -161,7 +163,9 @@ export default function Home() {
     setGenerating(true);
     setPortraitError('');
     const endpoint = withPhoto ? '/api/portrait-photo' : '/api/artwork';
-    const body = withPhoto ? { prompt: p.photoImagePrompt, photo: withPhoto } : { prompt: p.imagePrompt };
+    const body = withPhoto
+      ? { prompt: p.photoImagePrompt, photo: withPhoto }
+      : { prompt: p.imagePrompt, kind: 'portrait' };
 
     try {
       const res = await fetch(endpoint, {
@@ -181,7 +185,7 @@ export default function Home() {
           : { ...cur, portraitUrl: fallback, portraitSource: 'unavailable', portraitFromPhoto: false });
       }
     } catch (error) {
-      setPortraitError(error instanceof Error ? error.message : 'Could not reach the Cloudflare AI image service.');
+      setPortraitError(error instanceof Error ? error.message : 'Could not reach the AI image service.');
       update(cur => withPhoto && cur.portraitUrl && cur.portraitSource === 'ai'
         ? cur
         : { ...cur, portraitUrl: fallback, portraitSource: 'unavailable', portraitFromPhoto: false });
@@ -578,7 +582,7 @@ function PortraitView(props: {
             <div className="portrait-generating-overlay" role="status">
               <span className="portrait-spinner" aria-hidden="true">✳</span>
               <b>{photo ? 'AI is painting your face into your future…' : 'Painting your future…'}</b>
-              <small>{photo ? 'Cloudflare Workers AI · FLUX.2 Klein (usually 5–15 seconds)' : 'Cloudflare Workers AI · FLUX.1 schnell'}</small>
+              <small>{photo ? 'FLUX.2 Klein · AI portrait painting (usually a few seconds)' : 'FLUX · Painting your era artwork'}</small>
             </div>
           )}
         </div>
@@ -594,11 +598,11 @@ function PortraitView(props: {
       {!generating && (session.portraitSource === 'unavailable' || portraitError) && (
         <div className="service-note" role="status">
           <b>{photo ? 'We couldn’t finish the AI face-edited portrait right now.' : 'Your journey is complete, and your results are saved.'}</b>{' '}
-          {portraitError || 'The Cloudflare AI image service isn’t available right now, so a preview in your era’s style is shown.'}{' '}
+          {portraitError || 'The AI image service isn’t available right now, so a preview in your era’s style is shown.'}{' '}
           <button className="inline-link" onClick={props.onRegenerate}>Try AI painting again</button>
         </div>
       )}
-      {!generating && session.portraitSource === 'demo' && <div className="service-note" role="status"><b>Your journey is complete.</b> Demo mode skips Cloudflare AI painting, so an era preview is shown. Open without ?demo to run Cloudflare FLUX.2 Klein AI face editing.</div>}
+      {!generating && session.portraitSource === 'demo' && <div className="service-note" role="status"><b>Your journey is complete.</b> Demo mode skips AI painting, so an era preview is shown. Open without ?demo to run FLUX.2 Klein AI face editing.</div>}
       <div className="portrait-explanation"><span>HOW YOUR CHOICES SHAPED IT</span><p>{profile.explanation.join(' ')}</p></div>
       <div className="portrait-actions">
         <button className="secondary-button" onClick={props.onRegenerate} disabled={generating}>{generating ? (photo ? 'AI painting your face…' : 'Painting…') : session.portraitSource === 'ai' ? 'Paint another version' : 'Paint my picture with AI'}</button>

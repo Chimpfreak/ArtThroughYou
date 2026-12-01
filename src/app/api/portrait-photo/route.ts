@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { CloudflareAIError, generateCloudflareImageFromReference } from '@/lib/cloudflare-ai';
+import { ImageProviderError, generatePortraitFromPhoto } from '@/lib/image-provider';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-// Uses Cloudflare Workers AI FLUX.2 Klein to AI-edit and repaint the visitor from their
-// reference photo directly into the final era-styled future artwork. The raw photo is never saved.
+// Uses FLUX.2 Klein 4B (on your linked Google Colab GPU, or Cloudflare Workers AI fallback)
+// to AI-edit and repaint the visitor from their reference photo directly into the final era artwork.
+// The raw photo stays in memory and is never saved.
 const schema = z.object({
   prompt: z.string().min(10).max(4000),
   photo: z.string().max(12_000_000).regex(/^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/)
@@ -37,21 +38,24 @@ export async function POST(req: Request) {
       'Completely replace the original photograph background and everyday clothing with the new painted setting. No raw photo cutout, no borders, no text, no numbers, no logos, no watermarks.'
     ].join(' ');
 
-    const generated = await generateCloudflareImageFromReference('@cf/black-forest-labs/flux-2-klein-4b', {
+    const generated = await generatePortraitFromPhoto({
       prompt: editPrompt,
       imageBase64,
       mimeType,
       width: 768,
-      height: 768,
-      guidance: 4.5
+      height: 768
     });
 
     return NextResponse.json(
-      { dataUrl: `data:${generated.mimeType || 'image/jpeg'};base64,${generated.image}` },
+      {
+        dataUrl: `data:${generated.mimeType || 'image/jpeg'};base64,${generated.image}`,
+        provider: generated.provider,
+        model: generated.model
+      },
       { headers: NO_STORE }
     );
   } catch (e) {
-    const status = e instanceof CloudflareAIError ? e.status : 502;
+    const status = e instanceof ImageProviderError ? e.status : 502;
     return NextResponse.json(
       { error: e instanceof Error ? e.message : 'AI face portrait generation failed.' },
       { status, headers: NO_STORE }

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BrandLogo, SponsorBadge } from '@/components/BrandChrome';
 import { ERAS } from '@/lib/eras';
 import { FAB_HOME } from '@/lib/fab-products';
 import { ERA_COLOURS } from '@/lib/fallback-art';
@@ -116,15 +117,14 @@ export default function ExhibitGallery({
     <main className="app-shell">
       <header className="topbar">
         <Link className="brand" href="/">
-          <span className="brand-mark">FAB</span>
-          <span>FIVE ERAS OF MONEY</span>
+          <BrandLogo />
         </Link>
         <div className="top-right">
           <nav className="top-nav" aria-label="Primary">
             <Link className="nav-link" href="/">THE JOURNEY</Link>
             <Link className="nav-link is-active" href="/exhibit" aria-current="page">EXHIBIT</Link>
           </nav>
-          <span className="edition">A MONEY STORY FOR FAB CUSTOMERS</span>
+          <SponsorBadge variant="topbar" />
           <span className="prototype-tag" title="Concept prototype pending FAB review">PROTOTYPE</span>
         </div>
       </header>
@@ -360,10 +360,9 @@ export default function ExhibitGallery({
 
       <footer className="footer">
         <Link className="brand" href="/">
-          <span className="brand-mark">FAB</span>
-          <span>FIVE ERAS OF MONEY</span>
+          <BrandLogo size="compact" />
         </Link>
-        <span>CONCEPT PROTOTYPE · PENDING FAB REVIEW</span>
+        <SponsorBadge variant="footer" label="OFFICIAL SPONSOR" />
         <div className="footer-links">
           <Link className="footer-link" href="/">THE JOURNEY</Link>
           <a className="footer-link" href={FAB_HOME} target="_blank" rel="noreferrer">BANKFAB.COM ↗</a>

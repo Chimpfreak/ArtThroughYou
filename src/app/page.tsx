@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ERAS } from '@/lib/eras';
 import { ARCHETYPES, CHAPTERS, CHAPTER_DIMENSIONS, FINAL_QUESTION, GOALS, QUALITIES, QUALITY_LABELS, STEPS, buildProfile, chapterArtPrompt, chapterKey, chosenGoal, madeChoices, portraitDetails, rankEras, type CharacterProfile, type EraId } from '@/lib/quiz';
 import { FAB_DISCLAIMER, FAB_HOME, PRODUCT_MATCHES } from '@/lib/fab-products';
+import { BrandLogo, SponsorBadge } from '@/components/BrandChrome';
 import { COLLECTION_MARKS, makeFallbackChapterArt, makeFallbackPortrait } from '@/lib/fallback-art';
 import { prepareExhibitImage } from '@/lib/image-utils';
 import type { ExhibitChapterArt, ExhibitEntry, PortraitSession } from '@/lib/types';
@@ -302,18 +303,18 @@ export default function Home() {
   return <main className="app-shell">
     <header className="topbar">
       <a className="brand" href="#top" onClick={e => { e.preventDefault(); setView('home'); }}>
-        <span className="brand-mark">FAB</span><span>FIVE ERAS OF MONEY</span>
+        <BrandLogo />
       </a>
       <div className="top-right">
         <nav className="top-nav" aria-label="Primary">
           <Link className="nav-link" href="/exhibit">EXHIBIT{exhibitTotal > 0 ? ` (${exhibitTotal})` : ''}</Link>
         </nav>
-        <span className="edition">A MONEY STORY FOR FAB CUSTOMERS</span>
+        <SponsorBadge variant="topbar" />
         <span className="prototype-tag" title="Concept prototype pending FAB review">{aiMode ? 'PROTOTYPE' : 'PROTOTYPE · DEMO'}</span>
       </div>
     </header>
 
-    {view === 'home' && <section className="hero" id="top"><div className="hero-copy"><p className="eyebrow">FIVE ERAS. SIX CHOICES. ONE MONEY STORY.</p><h1 className="balance">What does your money say about <em>you</em>?</h1><p className="hero-lede">Travel through five eras of money in this region, from ancient copper trade to today&apos;s digital payments. Make the choices that feel like yours. At the end, discover your money persona, see your future goal brought to life, and find FAB products that may suit you.</p><div className="hero-actions"><div className="name-field"><label htmlFor="visitor">YOUR FIRST NAME</label><input id="visitor" value={name} onChange={e => setName(e.target.value)} placeholder="Enter your first name" maxLength={32} autoComplete="given-name" /></div><button className="primary-button" onClick={session ? resume : start}>{session ? (session.completed ? 'View your money story' : 'Continue your journey') : 'Discover your money story'} <span>↗</span></button></div><div className="hero-note">NO ACCOUNT NEEDED · NO FINANCIAL DETAILS ASKED · ABOUT 3–5 MINUTES{session && <> · <button className="inline-link" onClick={reset}>START OVER</button></>}</div></div><div className="hero-art"><div className="art-frame"><div className="frame-top">FIG. 01 — YOUR MONEY STORY</div><div className="collage"><div className="collage-disc" /><div className="collage-line" /><div className="collage-hand">◎</div><div className="collage-caption">Every choice<br />leaves a mark.</div></div><div className="frame-bottom"><span>FROM COPPER TO A TAP</span></div></div><div className="floating-note">A PERSONAL<br />MONEY HISTORY <span>◎</span></div></div><div className="hero-bottom"><span>SCROLL TO EXPLORE</span><span>↓</span><span>A CONCEPT FOR FIRST ABU DHABI BANK</span></div></section>}
+    {view === 'home' && <section className="hero" id="top"><div className="hero-copy"><p className="eyebrow">FIVE ERAS. SIX CHOICES. ONE MONEY STORY.</p><h1 className="balance">What does your money say about <em>you</em>?</h1><p className="hero-lede">Travel through five eras of money in this region, from ancient copper trade to today&apos;s digital payments. Make the choices that feel like yours. At the end, discover your money persona, see your future goal brought to life, and find FAB products that may suit you.</p><div className="hero-actions"><div className="name-field"><label htmlFor="visitor">YOUR FIRST NAME</label><input id="visitor" value={name} onChange={e => setName(e.target.value)} placeholder="Enter your first name" maxLength={32} autoComplete="given-name" /></div><button className="primary-button" onClick={session ? resume : start}>{session ? (session.completed ? 'View your money story' : 'Continue your journey') : 'Discover your money story'} <span>↗</span></button></div><div className="hero-note">NO ACCOUNT NEEDED · NO FINANCIAL DETAILS ASKED · ABOUT 3–5 MINUTES{session && <> · <button className="inline-link" onClick={reset}>START OVER</button></>}</div></div><div className="hero-art"><div className="art-frame"><div className="frame-top">FIG. 01 — YOUR MONEY STORY</div><div className="collage"><div className="collage-disc" /><div className="collage-line" /><div className="collage-hand">◎</div><div className="collage-caption">Every choice<br />leaves a mark.</div></div><div className="frame-bottom"><span>FROM COPPER TO A TAP</span></div></div><div className="floating-note">A PERSONAL<br />MONEY HISTORY <span>◎</span></div></div><div className="hero-bottom"><span>SCROLL TO EXPLORE</span><span>↓</span><SponsorBadge variant="hero" label="OFFICIAL SPONSOR" /></div></section>}
 
     {view === 'home' && <section className="how-section"><div className="section-heading"><div><p className="eyebrow">HOW IT WORKS</p><h2>A money story<br />shaped by your choices.</h2></div></div><ol className="how-steps">{HOW_STEPS.map((step, i) => <li className="how-step" key={step.title}><span className="how-number">0{i + 1}</span><h3>{step.title}</h3><p>{step.description}</p></li>)}</ol></section>}
 
@@ -435,8 +436,8 @@ export default function Home() {
 
     {notice && <div className="toast" role="status"><span>✳</span>{notice}<button onClick={() => setNotice('')} aria-label="Dismiss">×</button></div>}
     <footer className="footer">
-      <a className="brand" href="#top" onClick={e => { e.preventDefault(); setView('home'); }}><span className="brand-mark">FAB</span><span>FIVE ERAS OF MONEY</span></a>
-      <span>CONCEPT PROTOTYPE · PENDING FAB REVIEW</span>
+      <a className="brand" href="#top" onClick={e => { e.preventDefault(); setView('home'); }}><BrandLogo size="compact" /></a>
+      <SponsorBadge variant="footer" label="OFFICIAL SPONSOR" />
       <div className="footer-links">
         <Link className="footer-link" href="/exhibit">THE EXHIBIT</Link>
         <a className="footer-link" href={FAB_HOME} target="_blank" rel="noreferrer">BANKFAB.COM ↗</a>
@@ -576,7 +577,16 @@ function PortraitView(props: {
 
     {/* Part C — FAB products that may suit this persona */}
     <section className="products-section">
-      <div className="section-heading"><div><p className="eyebrow">PRODUCTS THAT MAY SUIT YOU</p><h2>For {archetype.title},<br />from FAB.</h2></div><p>Based on your money profile, these FAB products may be worth exploring. They are suggestions to help you decide, not personal financial advice.</p></div>
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">PRODUCTS THAT MAY SUIT YOU</p>
+          <h2>For {archetype.title},<br />from FAB.</h2>
+        </div>
+        <div className="products-heading-aside">
+          <SponsorBadge variant="section" />
+          <p>Based on your money profile, these FAB products may be worth exploring. They are suggestions to help you decide, not personal financial advice.</p>
+        </div>
+      </div>
       <div className="product-grid">{products.map(p => <article className="product-card" key={p.name}>
         <p className="product-category">{p.category.toUpperCase()}</p>
         <h3>{p.name}</h3>

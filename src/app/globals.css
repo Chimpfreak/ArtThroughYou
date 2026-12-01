@@ -195,4 +195,52 @@
   .exhibit-showcase{break-inside:avoid}
 }
 
+/* Custom Five Eras of Money brand lockup & FAB official sponsor badge */
+.brand-lockup{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
+.brand-emblem{width:38px;height:38px;display:block;flex:0 0 38px;transition:transform .28s ease}
+.brand:hover .brand-emblem{transform:rotate(18deg) scale(1.04)}
+.brand-wordmark{display:flex;flex-direction:column;line-height:1.08;letter-spacing:normal;text-transform:none}
+.brand-wordmark strong{font:600 18px/1.05 var(--serif);letter-spacing:-.015em;color:var(--ink);white-space:nowrap}
+.brand-wordmark strong em{font-style:italic;font-weight:500;color:var(--rust)}
+.brand-wordmark small{font:8.5px var(--mono);letter-spacing:.15em;color:var(--muted);margin-top:3px;white-space:nowrap}
+.brand-lockup.is-compact{gap:10px}
+.brand-lockup.is-compact .brand-emblem{width:30px;height:30px;flex:0 0 30px}
+.brand-lockup.is-compact .brand-wordmark strong{font-size:15.5px}
+
+.sponsor-badge{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--muted);transition:opacity .2s,transform .2s;flex-shrink:0}
+.sponsor-badge:hover{opacity:.86}
+.sponsor-label{font:8.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.sponsor-logo{display:block;width:auto;object-fit:contain}
+.sponsor-topbar{padding-left:20px;border-left:1px solid var(--line)}
+.sponsor-topbar .sponsor-logo{height:35px}
+.hero-bottom{align-items:center}
+.sponsor-hero{gap:9px}
+.sponsor-hero .sponsor-logo{height:28px}
+.sponsor-footer{gap:10px}
+.sponsor-footer .sponsor-logo{height:32px}
+.products-heading-aside{max-width:400px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.products-heading-aside p{color:var(--muted);font-size:13px;line-height:1.8;margin:0}
+.sponsor-section{padding:10px 16px;border:1px solid #d1cabd;background:#ece6db;gap:12px}
+.sponsor-section .sponsor-logo{height:36px}
+
+@media(max-width:960px){
+  .sponsor-topbar .sponsor-label{display:none}
+  .sponsor-topbar{padding-left:14px}
+}
+@media(max-width:850px){
+  .footer{flex-wrap:wrap;gap:16px 24px}
+}
+@media(max-width:520px){
+  .brand-lockup{gap:9px}
+  .brand-emblem{width:31px;height:31px;flex:0 0 31px}
+  .brand-wordmark strong{font-size:15px}
+  .brand-wordmark small{display:none}
+  .sponsor-topbar{padding-left:10px}
+  .sponsor-topbar .sponsor-logo{height:23px}
+  .sponsor-hero .sponsor-logo{height:20px}
+  .sponsor-footer .sponsor-logo{height:22px}
+  .footer{flex-direction:column;align-items:flex-start;gap:14px}
+}
+
+
 

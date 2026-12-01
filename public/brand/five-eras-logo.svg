@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="fe-bg" cx="35%" cy="28%" r="75%">
+      <stop offset="0%" stop-color="#1e3563"/>
+      <stop offset="65%" stop-color="#14213d"/>
+      <stop offset="100%" stop-color="#0d172c"/>
+    </radialGradient>
+    <linearGradient id="fe-gold" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8e8be"/>
+      <stop offset="50%" stop-color="#d8b25a"/>
+      <stop offset="100%" stop-color="#b98a32"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30.5" fill="url(#fe-bg)"/>
+  <circle cx="32" cy="32" r="29.75" stroke="#d8b25a" stroke-opacity="0.35" stroke-width="0.75"/>
+  <path d="M 37.30 7.06 A 25.5 25.5 0 0 1 54.08 19.25" fill="none" stroke="#e6c983" stroke-width="1.25" stroke-linecap="round" opacity="0.85"/>
+  <path d="M 57.36 29.33 A 25.5 25.5 0 0 1 50.95 49.06" fill="none" stroke="#e6c983" stroke-width="1.25" stroke-linecap="round" opacity="0.85"/>
+  <path d="M 42.37 55.30 A 25.5 25.5 0 0 1 21.63 55.30" fill="none" stroke="#e6c983" stroke-width="1.25" stroke-linecap="round" opacity="0.85"/>
+  <path d="M 13.05 49.06 A 25.5 25.5 0 0 1 6.64 29.33" fill="none" stroke="#e6c983" stroke-width="1.25" stroke-linecap="round" opacity="0.85"/>
+  <path d="M 9.92 19.25 A 25.5 25.5 0 0 1 26.70 7.06" fill="none" stroke="#e6c983" stroke-width="1.25" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="32.0" cy="6.5" r="2.1" fill="#d98952"/>
+  <circle cx="56.25" cy="24.12" r="2.1" fill="#69a6c4"/>
+  <circle cx="46.99" cy="52.63" r="2.1" fill="#e38c4f"/>
+  <circle cx="17.01" cy="52.63" r="2.1" fill="#e0bc66"/>
+  <circle cx="7.75" cy="24.12" r="2.1" fill="#9f8ef0"/>
+  <circle cx="32" cy="32" r="17.5" stroke="#f5e3ba" stroke-opacity="0.28" stroke-width="0.9"/>
+  <path d="M32 14.5 C33.4 26.8 37.2 30.6 49.5 32 C37.2 33.4 33.4 37.2 32 49.5 C30.6 37.2 26.8 33.4 14.5 32 C26.8 30.6 30.6 26.8 32 14.5 Z" fill="url(#fe-gold)"/>
+  <path d="M32 21.5 L35.5 28.5 L42.5 32 L35.5 35.5 L32 42.5 L28.5 35.5 L21.5 32 L28.5 28.5 Z" fill="#14213d" fill-opacity="0.22"/>
+  <circle cx="32" cy="32" r="3.4" fill="#14213d"/>
+  <circle cx="32" cy="32" r="1.9" fill="#f8e8be"/>
+</svg>

@@ -278,6 +278,12 @@
 
 .visual-visitor-medallion{width:154px;height:154px;border-radius:50%;overflow:hidden;border:2px solid #f5e3ba;box-shadow:0 12px 34px rgba(14,18,28,.38);z-index:2;background:#14213d}
 .visual-visitor-medallion img{width:100%;height:100%;object-fit:cover;display:block}
+.portrait-canvas{position:relative}
+.portrait-generating-overlay{position:absolute;inset:0;background:rgba(20,33,61,.78);backdrop-filter:blur(4px);color:#f7f3eb;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
+.portrait-generating-overlay b{font:500 22px/1.3 var(--serif);color:#fff}
+.portrait-generating-overlay small{font:10px var(--mono);letter-spacing:.1em;color:#e5d3aa}
+.portrait-spinner{font:34px var(--serif);color:#e6c983;display:inline-block;animation:portraitSpin 2.4s linear infinite}
+@keyframes portraitSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 
 @media(max-width:520px){
   .face-card{padding:16px}
@@ -288,7 +294,7 @@
   .face-action-btn,.face-upload-btn{flex:1;justify-content:center}
 }
 @media print{
-  .face-card{display:none!important}
+  .face-card,.portrait-generating-overlay{display:none!important}
 }
 
 

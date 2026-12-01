@@ -53,9 +53,9 @@ cp .env.example .env.local   # add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKE
 npm run dev
 ```
 
-Open http://localhost:3000. Without Cloudflare keys, the journey still works and shows clearly labelled era-styled preview pictures (including a styled preview integrating the visitor's photo when provided). Add `?demo` to the URL to skip image generation entirely (useful for presentations).
+Open http://localhost:3000. Without Cloudflare keys, the journey still works and shows clearly labelled era preview pictures (raw visitor photos are never displayed as the final artwork). Add `?demo` to the URL to skip image generation entirely (useful for presentations).
 
-Images come from Cloudflare Workers AI: FLUX.1 schnell paints the five chapter artworks and text-only final portraits, and FLUX.2 Klein (`/api/portrait-photo`) integrates the visitor's face photo into the final future portrait. Gemini is not used on this branch.
+Images come from Cloudflare Workers AI: FLUX.1 schnell paints the five chapter artworks and text-only final portraits, and FLUX.2 Klein (`/api/portrait-photo`) AI-edits the visitor's face photo into the final era-styled future portrait. Gemini is not used on this branch.
 
 ## Before launch
 

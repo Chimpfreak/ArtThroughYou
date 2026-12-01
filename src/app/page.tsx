@@ -7,7 +7,7 @@ import { FAB_DISCLAIMER, FAB_HOME, PRODUCT_MATCHES } from '@/lib/fab-products';
 import { BrandLogo, SponsorBadge } from '@/components/BrandChrome';
 import { VisitorPhotoPicker } from '@/components/VisitorPhotoPicker';
 import { COLLECTION_MARKS, makeFallbackChapterArt, makeFallbackPortrait } from '@/lib/fallback-art';
-import { makeStyledPhotoPreview, prepareExhibitImage } from '@/lib/image-utils';
+import { prepareExhibitImage } from '@/lib/image-utils';
 import type { ExhibitChapterArt, ExhibitEntry, PortraitSession } from '@/lib/types';
 
 const STORAGE_KEY = 'fab-five-eras-of-money';
@@ -32,7 +32,7 @@ type View = 'home' | 'intro' | 'quiz' | 'results' | 'portrait';
 
 export default function Home() {
   const [session, setSession] = useState<PortraitSession | null>(null);
-  /** Optional visitor face photo for integrating their likeness into the final artwork. Held in memory only; never saved. */
+  /** Optional visitor face photo for AI face-editing into the final artwork. Held in memory only; never saved. */
   const [photo, setPhoto] = useState('');
   const [name, setName] = useState('');
   const [view, setView] = useState<View>('home');
@@ -41,6 +41,7 @@ export default function Home() {
   const [aiMode, setAiMode] = useState(true);
   useEffect(() => { if (new URLSearchParams(window.location.search).has('demo')) setAiMode(false); }, []);
   const [generating, setGenerating] = useState(false);
+  const [portraitError, setPortraitError] = useState('');
   const [exhibitSaving, setExhibitSaving] = useState(false);
   const [exhibitError, setExhibitError] = useState('');
   const [exhibitPreview, setExhibitPreview] = useState<ExhibitEntry[]>([]);
@@ -104,15 +105,15 @@ export default function Home() {
 
   const start = () => {
     const s: PortraitSession = { id: uid(), manageToken: uid(), name: name.trim() || 'Traveller', answers: {}, step: 0, completed: false, createdAt: new Date().toISOString() };
-    setSession(s); setPhoto(''); setNotice(''); setExhibitError(''); syncedChapterSigRef.current = ''; setView('intro');
+    setSession(s); setPhoto(''); setNotice(''); setPortraitError(''); setExhibitError(''); syncedChapterSigRef.current = ''; setView('intro');
   };
   const resume = () => {
     if (!session) return;
-    setNotice(''); setExhibitError(''); setView(session.completed ? 'portrait' : 'quiz');
+    setNotice(''); setPortraitError(''); setExhibitError(''); setView(session.completed ? 'portrait' : 'quiz');
   };
   const reset = () => {
     try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage unavailable */ }
-    setSession(null); setName(''); setPhoto(''); setNotice(''); setExhibitError(''); syncedChapterSigRef.current = ''; setView('home');
+    setSession(null); setName(''); setPhoto(''); setNotice(''); setPortraitError(''); setExhibitError(''); syncedChapterSigRef.current = ''; setView('home');
   };
 
   const choose = (optionId: string) => {
@@ -126,8 +127,8 @@ export default function Home() {
     if (!session || !session.answers[stepKey]) return;
     if (!isFinal) void paintChapter(session, chapter.id);
     if (session.step < STEPS - 1) { setSession(cur => cur && { ...cur, step: cur.step + 1 }); return; }
-    const finished: PortraitSession = { ...session, completed: true, portraitUrl: undefined, portraitSource: undefined, portraitFromPhoto: Boolean(photo) };
-    setSession(finished); setNotice(''); setView('results'); void generatePortrait(finished, photo);
+    const finished: PortraitSession = { ...session, completed: true, portraitUrl: undefined, portraitSource: undefined, portraitFromPhoto: false };
+    setSession(finished); setNotice(''); setPortraitError(''); setView('results'); void generatePortrait(finished, photo);
   };
 
   /** Paints a chapter's collection artwork in the background. Failures are silent; the card falls back to the era's mark. */
@@ -142,32 +143,49 @@ export default function Home() {
       ? { ...cur, chapterArt: { ...cur.chapterArt, [eraId]: { choiceId: m.choice.id, url: data.dataUrl } } } : cur);
   };
 
-  /** Paints the visitor's future goal in their matched era's style, integrating their face photo when provided. */
+  /** Paints the visitor's future goal in their matched era's style, using FLUX.2 Klein AI face editing when a photo is provided. */
   const generatePortrait = async (s: PortraitSession, withPhoto = photo) => {
     const p = buildProfile(s.answers);
     if (!p) return;
-    const baseFallback = makeFallbackPortrait(p.eraId, p.archetype.title.toUpperCase(), s.id);
+    const fallback = makeFallbackPortrait(p.eraId, p.archetype.title.toUpperCase(), s.id);
     const update = (fn: (cur: PortraitSession) => PortraitSession) => setSession(cur => cur && cur.id === s.id ? fn(cur) : cur);
-    const styledFallback = withPhoto
-      ? (await makeStyledPhotoPreview(withPhoto, p.eraId, p.archetype.title, p.goal.title)) || baseFallback
-      : baseFallback;
 
     if (!aiMode) {
-      update(cur => ({ ...cur, portraitUrl: styledFallback, portraitSource: 'demo', portraitFromPhoto: Boolean(withPhoto) }));
+      setPortraitError('');
+      update(cur => ({ ...cur, portraitUrl: fallback, portraitSource: 'demo', portraitFromPhoto: false }));
       return;
     }
 
     setGenerating(true);
+    setPortraitError('');
     const endpoint = withPhoto ? '/api/portrait-photo' : '/api/artwork';
     const body = withPhoto ? { prompt: p.photoImagePrompt, photo: withPhoto } : { prompt: p.imagePrompt };
-    const data = await fetch(endpoint, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-    }).then(r => r.ok ? r.json() : null).catch(() => null);
 
-    update(cur => typeof data?.dataUrl === 'string'
-      ? { ...cur, portraitUrl: data.dataUrl, portraitSource: 'ai', portraitFromPhoto: Boolean(withPhoto) }
-      : { ...cur, portraitUrl: styledFallback, portraitSource: 'unavailable', portraitFromPhoto: Boolean(withPhoto) });
-    setGenerating(false);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && typeof data?.dataUrl === 'string') {
+        update(cur => ({ ...cur, portraitUrl: data.dataUrl, portraitSource: 'ai', portraitFromPhoto: Boolean(withPhoto) }));
+        if (withPhoto) setNotice('Your AI face-edited portrait is ready.');
+      } else {
+        const message = typeof data?.error === 'string' && data.error
+          ? data.error
+          : `Image service returned status ${res.status}.`;
+        setPortraitError(message);
+        update(cur => withPhoto && cur.portraitUrl && cur.portraitSource === 'ai'
+          ? cur
+          : { ...cur, portraitUrl: fallback, portraitSource: 'unavailable', portraitFromPhoto: false });
+      }
+    } catch (error) {
+      setPortraitError(error instanceof Error ? error.message : 'Could not reach the Cloudflare AI image service.');
+      update(cur => withPhoto && cur.portraitUrl && cur.portraitSource === 'ai'
+        ? cur
+        : { ...cur, portraitUrl: fallback, portraitSource: 'unavailable', portraitFromPhoto: false });
+    } finally {
+      setGenerating(false);
+    }
   };
 
   /** Builds and submits an approved artwork entry (main painted future + all 5 era chapter artworks) to the public Exhibit. */
@@ -461,7 +479,7 @@ export default function Home() {
       : 'YOUR STORY IS COMPLETE · THE IMAGE SERVICE IS UNAVAILABLE RIGHT NOW, SO YOU’LL SEE A PREVIEW PICTURE'}</p></div></section>}
 
     {view === 'portrait' && session && profile && <PortraitView
-      session={session} profile={profile} generating={generating}
+      session={session} profile={profile} generating={generating} portraitError={portraitError}
       photo={photo}
       onPhotoChange={dataUrl => {
         setPhoto(dataUrl);
@@ -505,7 +523,7 @@ function portraitFile(session: PortraitSession, profile: CharacterProfile) {
 }
 
 function PortraitView(props: {
-  session: PortraitSession; profile: CharacterProfile; generating: boolean;
+  session: PortraitSession; profile: CharacterProfile; generating: boolean; portraitError: string;
   photo: string;
   onPhotoChange: (dataUrl: string) => void;
   onPhotoRemove: () => void;
@@ -514,7 +532,7 @@ function PortraitView(props: {
   onExhibitUpdate: () => void;
   onRegenerate: () => void; onReset: () => void; onShare: () => void;
 }) {
-  const { session, profile, generating, photo, exhibitSaving, exhibitError } = props;
+  const { session, profile, generating, portraitError, photo, exhibitSaving, exhibitError } = props;
   const { era, archetype, goal } = profile;
   const made = madeChoices(session.answers);
   const products = PRODUCT_MATCHES[profile.eraId];
@@ -540,29 +558,40 @@ function PortraitView(props: {
 
     {/* Part B — the future goal, painted */}
     <section className="portrait-section">
-      <div className="portrait-intro"><p className="eyebrow">YOUR FUTURE, PAINTED</p><h2>{goal.title},<br /><em>in the style of your era.</em></h2><p>{session.portraitFromPhoto ? `${session.name} inside your hope for ${goal.phrase}, painted in the artistic language of ${midSentence(archetype.era)}.` : `Your hope for ${goal.phrase}, painted in the artistic language of ${midSentence(archetype.era)}.`}</p></div>
+      <div className="portrait-intro"><p className="eyebrow">YOUR FUTURE, PAINTED</p><h2>{goal.title},<br /><em>in the style of your era.</em></h2><p>{session.portraitFromPhoto ? `${session.name} inside your hope for ${goal.phrase}, AI-painted in the artistic language of ${midSentence(archetype.era)}.` : `Your hope for ${goal.phrase}, painted in the artistic language of ${midSentence(archetype.era)}.`}</p></div>
       <figure className="portrait-frame">
         <div className="frame-top"><span>FIG. 01 — {session.name.toUpperCase()}</span><span>{archetype.era.toUpperCase()}</span></div>
         <div className="portrait-canvas">
           {session.portraitUrl ? <img src={session.portraitUrl} alt={`${goal.title}, painted in the style of ${archetype.era}`} />
-            : <div className={`visual-art visual-${profile.eraId}`}><div className="visual-orbit orbit-one" /><div className="visual-core">{ERA_GLYPHS[profile.eraId - 1]}</div><div className="visual-label">{generating ? (photo ? 'PAINTING YOUR FACE INTO YOUR FUTURE…' : 'PAINTING YOUR FUTURE…') : 'PICTURE PENDING'}</div></div>}
+            : <div className={`visual-art visual-${profile.eraId}`}><div className="visual-orbit orbit-one" /><div className="visual-core">{ERA_GLYPHS[profile.eraId - 1]}</div><div className="visual-label">{generating ? (photo ? 'AI IS PAINTING YOUR FACE INTO YOUR FUTURE…' : 'PAINTING YOUR FUTURE…') : 'PICTURE PENDING'}</div></div>}
+          {generating && session.portraitUrl && (
+            <div className="portrait-generating-overlay" role="status">
+              <span className="portrait-spinner" aria-hidden="true">✳</span>
+              <b>{photo ? 'AI is painting your face into your future…' : 'Painting your future…'}</b>
+              <small>{photo ? 'Cloudflare Workers AI · FLUX.2 Klein (usually 5–15 seconds)' : 'Cloudflare Workers AI · FLUX.1 schnell'}</small>
+            </div>
+          )}
         </div>
         <figcaption className="frame-bottom">
           <span>{session.portraitFromPhoto ? 'YOU → YOUR FUTURE' : 'YOUR CHOICES → YOUR FUTURE'}</span>
           <span>
             {session.portraitSource === 'ai'
-              ? (session.portraitFromPhoto ? `WITH YOUR FACE · ${era.period.toUpperCase()}` : era.period.toUpperCase())
-              : session.portraitUrl
-                ? (session.portraitFromPhoto ? 'PREVIEW · WITH YOUR FACE' : 'PREVIEW')
-                : ''}
+              ? (session.portraitFromPhoto ? `AI PORTRAIT · ${era.period.toUpperCase()}` : era.period.toUpperCase())
+              : session.portraitUrl ? 'PREVIEW' : ''}
           </span>
         </figcaption>
       </figure>
-      {!generating && session.portraitSource === 'unavailable' && <div className="service-note" role="status"><b>Your journey is complete, and your results are saved.</b> The AI image service isn&apos;t available right now, so this is a styled preview in your era&apos;s palette{session.portraitFromPhoto ? ' featuring your photo' : ''}. <button className="inline-link" onClick={props.onRegenerate}>Try painting again</button></div>}
-      {!generating && session.portraitSource === 'demo' && <div className="service-note" role="status"><b>Your journey is complete.</b> This page is in demo mode, so this is a styled preview in your era&apos;s palette{session.portraitFromPhoto ? ' featuring your photo' : ''}.</div>}
+      {!generating && (session.portraitSource === 'unavailable' || portraitError) && (
+        <div className="service-note" role="status">
+          <b>{photo ? 'We couldn’t finish the AI face-edited portrait right now.' : 'Your journey is complete, and your results are saved.'}</b>{' '}
+          {portraitError || 'The Cloudflare AI image service isn’t available right now, so a preview in your era’s style is shown.'}{' '}
+          <button className="inline-link" onClick={props.onRegenerate}>Try AI painting again</button>
+        </div>
+      )}
+      {!generating && session.portraitSource === 'demo' && <div className="service-note" role="status"><b>Your journey is complete.</b> Demo mode skips Cloudflare AI painting, so an era preview is shown. Open without ?demo to run Cloudflare FLUX.2 Klein AI face editing.</div>}
       <div className="portrait-explanation"><span>HOW YOUR CHOICES SHAPED IT</span><p>{profile.explanation.join(' ')}</p></div>
       <div className="portrait-actions">
-        <button className="secondary-button" onClick={props.onRegenerate} disabled={generating}>{generating ? 'Painting…' : session.portraitSource === 'ai' ? 'Paint another version' : 'Paint my picture'}</button>
+        <button className="secondary-button" onClick={props.onRegenerate} disabled={generating}>{generating ? (photo ? 'AI painting your face…' : 'Painting…') : session.portraitSource === 'ai' ? 'Paint another version' : 'Paint my picture with AI'}</button>
       </div>
 
       {/* Add, retake or remove visitor face photo for the final artwork */}

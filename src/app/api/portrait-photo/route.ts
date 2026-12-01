@@ -3,9 +3,10 @@ import { z } from 'zod';
 import { generateCloudflareImageFromReference } from '@/lib/cloudflare-ai';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
-// Combines the visitor's final portrait prompt with their reference photo so FLUX.2 Klein
-// integrates their face directly into the painted scene. The raw photo is never stored.
+// Uses Cloudflare Workers AI FLUX.2 Klein to AI-edit and repaint the visitor from their
+// reference photo directly into the final era-styled future artwork. The raw photo is never saved.
 const schema = z.object({
   prompt: z.string().min(10).max(4000),
   photo: z.string().max(12_000_000).regex(/^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/)
@@ -30,13 +31,19 @@ export async function POST(req: Request) {
     const mimeType = photo.slice(5, semiIdx) === 'image/jpg' ? 'image/jpeg' : photo.slice(5, semiIdx);
     const imageBase64 = photo.slice(commaIdx + 1);
 
+    const editPrompt = [
+      `AI-edit and transform the person from the reference photo into a completely new painted artwork: ${prompt}`,
+      'Preserve the exact facial identity, eyes, nose, jawline, age, skin tone and hair of the person in the reference photo so they are unmistakably recognisable, while fully re-painting their attire, lighting, pose and surroundings into the era artwork scene.',
+      'Completely replace the original photograph background and everyday clothing with the new painted setting. No raw photo cutout, no borders, no text, no numbers, no logos, no watermarks.'
+    ].join(' ');
+
     const generated = await generateCloudflareImageFromReference('@cf/black-forest-labs/flux-2-klein-4b', {
-      prompt: `${prompt} Use the supplied photo as the visual identity reference for the central person: keep the same person's exact face, eyes, nose, age, skin tone, hair and recognisable features, seamlessly painted in the artwork's era style and lighting. Clear, well-lit face as the focal point. No text, lettering, numbers, logos, banknotes or watermarks.`,
+      prompt: editPrompt,
       imageBase64,
       mimeType,
       width: 768,
       height: 768,
-      guidance: 4
+      guidance: 4.5
     });
 
     return NextResponse.json(
@@ -45,7 +52,7 @@ export async function POST(req: Request) {
     );
   } catch (e) {
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : 'Face-guided portrait generation failed.' },
+      { error: e instanceof Error ? e.message : 'AI face portrait generation failed.' },
       { status: 502, headers: NO_STORE }
     );
   }

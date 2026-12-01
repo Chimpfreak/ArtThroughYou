@@ -115,17 +115,19 @@ export type Goal = {
   profile: Points;
   /** The subject of the future image. */
   subject: string;
+  /** Portrait-focused subject placing the visitor's face clearly inside their future scene. */
+  portraitSubject: string;
   /** Used in sentences: "your hope for ___". */
   phrase: string;
 };
 
 export const GOALS: Goal[] = [
-  { id: 'home', title: 'A home of my own', description: 'Somewhere that is truly yours.', profile: { family: 2, security: 1 }, subject: 'a welcoming family home with its door open', phrase: 'a home of your own' },
-  { id: 'travel', title: 'Seeing the world', description: 'Places, people and stories still to discover.', profile: { lifestyle: 3 }, subject: 'a traveller on the path towards a far horizon', phrase: 'seeing the world' },
-  { id: 'education', title: 'My children’s education', description: 'Opening every door for the next generation.', profile: { family: 2, planning: 1 }, subject: 'a child stepping into a bright library', phrase: 'your children’s education' },
-  { id: 'freedom', title: 'Financial freedom', description: 'The calm of knowing you are ready for anything.', profile: { security: 2, planning: 1 }, subject: 'a calm figure resting before an open horizon', phrase: 'financial freedom' },
-  { id: 'business', title: 'A business of my own', description: 'Building something with your name on it.', profile: { growth: 3 }, subject: 'a thriving shopfront of their own', phrase: 'a business of your own' },
-  { id: 'giving', title: 'Giving back', description: 'Making a difference beyond yourself.', profile: { family: 3 }, subject: 'a community gathered around a shared table', phrase: 'giving back' }
+  { id: 'home', title: 'A home of my own', description: 'Somewhere that is truly yours.', profile: { family: 2, security: 1 }, subject: 'a welcoming family home with its door open', portraitSubject: 'a medium portrait of the visitor standing warmly in the sunlit open doorway of their welcoming family home', phrase: 'a home of your own' },
+  { id: 'travel', title: 'Seeing the world', description: 'Places, people and stories still to discover.', profile: { lifestyle: 3 }, subject: 'a traveller on the path towards a far horizon', portraitSubject: 'a medium portrait of the visitor as a traveller looking out along a scenic path towards a glowing distant horizon', phrase: 'seeing the world' },
+  { id: 'education', title: 'My children’s education', description: 'Opening every door for the next generation.', profile: { family: 2, planning: 1 }, subject: 'a child stepping into a bright library', portraitSubject: 'a warm medium portrait of the visitor standing proudly beside a bright, sunlit library archway filled with books', phrase: 'your children’s education' },
+  { id: 'freedom', title: 'Financial freedom', description: 'The calm of knowing you are ready for anything.', profile: { security: 2, planning: 1 }, subject: 'a calm figure resting before an open horizon', portraitSubject: 'a serene medium portrait of the visitor resting peacefully before a wide, open golden horizon', phrase: 'financial freedom' },
+  { id: 'business', title: 'A business of my own', description: 'Building something with your name on it.', profile: { growth: 3 }, subject: 'a thriving shopfront of their own', portraitSubject: 'a confident medium portrait of the visitor standing proudly at the entrance of a thriving shopfront of their own', phrase: 'a business of your own' },
+  { id: 'giving', title: 'Giving back', description: 'Making a difference beyond yourself.', profile: { family: 3 }, subject: 'a community gathered around a shared table', portraitSubject: 'a warm medium portrait of the visitor welcoming loved ones beside a lively, lantern-lit community table', phrase: 'giving back' }
 ];
 
 /** Answers: 'ch1'…'ch5' hold a choice id (A–F); 'final' holds a goal id. */
@@ -227,6 +229,8 @@ export type CharacterProfile = {
   explanation: string[];
   details: PortraitDetail[];
   imagePrompt: string;
+  /** Prompt variant tailored for integrating the visitor's face photo into the final artwork. */
+  photoImagePrompt: string;
 };
 
 export function buildProfile(answers: Answers): CharacterProfile | null {
@@ -258,7 +262,17 @@ export function buildProfile(answers: Answers): CharacterProfile | null {
     'Hopeful, dignified mood. No text, numbers, logos, banknotes or currency symbols.'
   ].join(' ');
 
-  return { era, eraId, archetype, goal, scores, topQuality, coreQuality: QUALITY_LABELS[topQuality], explanation, details, imagePrompt };
+  const photoImagePrompt = [
+    `A museum-quality portrait artwork depicting ${goal.portraitSubject}, painted in this artistic style: ${era.style}.`,
+    `The visitor from the reference photo is the clear central subject, framed from the chest up with ${e(3).shape}.`,
+    `Include ${e(1).shape} as a meaningful symbol in the scene.`,
+    `Background setting: ${e(2).shape}.`,
+    `Colour and light: ${e(4).shape}.`,
+    `Composition: ${e(5).shape}.`,
+    'Hopeful, dignified mood. No text, numbers, logos, banknotes or currency symbols.'
+  ].join(' ');
+
+  return { era, eraId, archetype, goal, scores, topQuality, coreQuality: QUALITY_LABELS[topQuality], explanation, details, imagePrompt, photoImagePrompt };
 }
 
 /** Image prompt for a chapter's journey artwork: the decision, painted in that chapter's era. */

@@ -32,10 +32,10 @@ This branch (`fab-five-eras-of-money`) adapts the *Art Through You* project on `
 
 ## Privacy by design
 
-- No financial details are asked (no salary, balances or account numbers). The only personal input is a first name.
+- No financial details are asked (no salary, balances or account numbers). The only personal input is a first name and an optional face photo.
 - Progress stays in the visitor's browser (`localStorage`) by default. Nothing is displayed publicly unless the visitor explicitly ticks the **Exhibit approval** checkbox on their results page (and unticking removes it at any time).
 - Image prompts sent to the image service contain only the choices, never the visitor's name.
-- The original project's photo upload was removed for this use case. Sending customers' face images to a third-party AI service needs FAB data-protection approval first.
+- Optional visitor photos (captured via camera or uploaded) are held in memory only for generating the final portrait via `/api/portrait-photo` and are never stored in a database. Before public FAB launch, confirm data-protection approval for third-party image processing.
 
 ## Public Exhibit (`/exhibit`)
 
@@ -53,9 +53,9 @@ cp .env.example .env.local   # add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKE
 npm run dev
 ```
 
-Open http://localhost:3000. Without Cloudflare keys, the journey still works and shows clearly labelled preview pictures. Add `?demo` to the URL to skip image generation entirely (useful for presentations).
+Open http://localhost:3000. Without Cloudflare keys, the journey still works and shows clearly labelled era-styled preview pictures (including a styled preview integrating the visitor's photo when provided). Add `?demo` to the URL to skip image generation entirely (useful for presentations).
 
-Images come from Cloudflare Workers AI (FLUX.1 schnell): one for the visitor's future goal, plus one per chapter for the journey cards (six per visitor). Gemini is not used on this branch.
+Images come from Cloudflare Workers AI: FLUX.1 schnell paints the five chapter artworks and text-only final portraits, and FLUX.2 Klein (`/api/portrait-photo`) integrates the visitor's face photo into the final future portrait. Gemini is not used on this branch.
 
 ## Before launch
 

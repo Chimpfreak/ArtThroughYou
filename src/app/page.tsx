@@ -5,8 +5,9 @@ import { ERAS } from '@/lib/eras';
 import { ARCHETYPES, CHAPTERS, CHAPTER_DIMENSIONS, FINAL_QUESTION, GOALS, QUALITIES, QUALITY_LABELS, STEPS, buildProfile, chapterArtPrompt, chapterKey, chosenGoal, madeChoices, portraitDetails, rankEras, type CharacterProfile, type EraId } from '@/lib/quiz';
 import { FAB_DISCLAIMER, FAB_HOME, PRODUCT_MATCHES } from '@/lib/fab-products';
 import { BrandLogo, SponsorBadge } from '@/components/BrandChrome';
+import { VisitorPhotoPicker } from '@/components/VisitorPhotoPicker';
 import { COLLECTION_MARKS, makeFallbackChapterArt, makeFallbackPortrait } from '@/lib/fallback-art';
-import { prepareExhibitImage } from '@/lib/image-utils';
+import { makeStyledPhotoPreview, prepareExhibitImage } from '@/lib/image-utils';
 import type { ExhibitChapterArt, ExhibitEntry, PortraitSession } from '@/lib/types';
 
 const STORAGE_KEY = 'fab-five-eras-of-money';
@@ -24,13 +25,15 @@ const sourceLink = (source: string) => source.split(': https://')[1] ? 'https://
 const HOW_STEPS = [
   { title: 'Travel', description: 'Make one decision in each of five eras of money, then a sixth about your own goals.' },
   { title: 'Discover', description: 'Your choices build a money profile and reveal the persona that reflects you.' },
-  { title: 'Plan', description: 'See your goal brought to life, and explore FAB products that may suit you.' }
+  { title: 'Step in', description: 'Add your photo to place your own face inside your painted future, and explore FAB products that may suit you.' }
 ];
 
 type View = 'home' | 'intro' | 'quiz' | 'results' | 'portrait';
 
 export default function Home() {
   const [session, setSession] = useState<PortraitSession | null>(null);
+  /** Optional visitor face photo for integrating their likeness into the final artwork. Held in memory only; never saved. */
+  const [photo, setPhoto] = useState('');
   const [name, setName] = useState('');
   const [view, setView] = useState<View>('home');
   const [notice, setNotice] = useState('');
@@ -101,7 +104,7 @@ export default function Home() {
 
   const start = () => {
     const s: PortraitSession = { id: uid(), manageToken: uid(), name: name.trim() || 'Traveller', answers: {}, step: 0, completed: false, createdAt: new Date().toISOString() };
-    setSession(s); setNotice(''); setExhibitError(''); syncedChapterSigRef.current = ''; setView('intro');
+    setSession(s); setPhoto(''); setNotice(''); setExhibitError(''); syncedChapterSigRef.current = ''; setView('intro');
   };
   const resume = () => {
     if (!session) return;
@@ -109,7 +112,7 @@ export default function Home() {
   };
   const reset = () => {
     try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage unavailable */ }
-    setSession(null); setName(''); setNotice(''); setExhibitError(''); syncedChapterSigRef.current = ''; setView('home');
+    setSession(null); setName(''); setPhoto(''); setNotice(''); setExhibitError(''); syncedChapterSigRef.current = ''; setView('home');
   };
 
   const choose = (optionId: string) => {
@@ -123,8 +126,8 @@ export default function Home() {
     if (!session || !session.answers[stepKey]) return;
     if (!isFinal) void paintChapter(session, chapter.id);
     if (session.step < STEPS - 1) { setSession(cur => cur && { ...cur, step: cur.step + 1 }); return; }
-    const finished: PortraitSession = { ...session, completed: true, portraitUrl: undefined, portraitSource: undefined };
-    setSession(finished); setView('results'); void generatePortrait(finished);
+    const finished: PortraitSession = { ...session, completed: true, portraitUrl: undefined, portraitSource: undefined, portraitFromPhoto: Boolean(photo) };
+    setSession(finished); setNotice(''); setView('results'); void generatePortrait(finished, photo);
   };
 
   /** Paints a chapter's collection artwork in the background. Failures are silent; the card falls back to the era's mark. */
@@ -139,21 +142,31 @@ export default function Home() {
       ? { ...cur, chapterArt: { ...cur.chapterArt, [eraId]: { choiceId: m.choice.id, url: data.dataUrl } } } : cur);
   };
 
-  /** Paints the visitor's future goal in their matched era's style. */
-  const generatePortrait = async (s: PortraitSession) => {
+  /** Paints the visitor's future goal in their matched era's style, integrating their face photo when provided. */
+  const generatePortrait = async (s: PortraitSession, withPhoto = photo) => {
     const p = buildProfile(s.answers);
     if (!p) return;
-    const fallback = makeFallbackPortrait(p.eraId, p.archetype.title.toUpperCase(), s.id);
+    const baseFallback = makeFallbackPortrait(p.eraId, p.archetype.title.toUpperCase(), s.id);
     const update = (fn: (cur: PortraitSession) => PortraitSession) => setSession(cur => cur && cur.id === s.id ? fn(cur) : cur);
-    if (!aiMode) { update(cur => ({ ...cur, portraitUrl: fallback, portraitSource: 'demo' })); return; }
+    const styledFallback = withPhoto
+      ? (await makeStyledPhotoPreview(withPhoto, p.eraId, p.archetype.title, p.goal.title)) || baseFallback
+      : baseFallback;
+
+    if (!aiMode) {
+      update(cur => ({ ...cur, portraitUrl: styledFallback, portraitSource: 'demo', portraitFromPhoto: Boolean(withPhoto) }));
+      return;
+    }
 
     setGenerating(true);
-    const data = await fetch('/api/artwork', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: p.imagePrompt })
+    const endpoint = withPhoto ? '/api/portrait-photo' : '/api/artwork';
+    const body = withPhoto ? { prompt: p.photoImagePrompt, photo: withPhoto } : { prompt: p.imagePrompt };
+    const data = await fetch(endpoint, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
     }).then(r => r.ok ? r.json() : null).catch(() => null);
+
     update(cur => typeof data?.dataUrl === 'string'
-      ? { ...cur, portraitUrl: data.dataUrl, portraitSource: 'ai' }
-      : { ...cur, portraitUrl: fallback, portraitSource: 'unavailable' });
+      ? { ...cur, portraitUrl: data.dataUrl, portraitSource: 'ai', portraitFromPhoto: Boolean(withPhoto) }
+      : { ...cur, portraitUrl: styledFallback, portraitSource: 'unavailable', portraitFromPhoto: Boolean(withPhoto) });
     setGenerating(false);
   };
 
@@ -406,12 +419,33 @@ export default function Home() {
               return <button key={f.id} role="radio" aria-checked={chosen} className={`choice ${chosen ? 'chosen' : ''}`} onClick={() => choose(f.id)}><span className="choice-id">{String.fromCharCode(65 + i)}</span><span className="choice-text"><b>{f.title}</b><small>{f.description}</small></span><span className="choice-arrow">{chosen ? '●' : '↗'}</span></button>;
             })}
           </div>
-          <div className="quiz-nav"><button className="secondary-button" onClick={goBack}>← Back</button><button className="primary-button" disabled={!session.answers.final} onClick={goNext}>Finish my journey <span>↗</span></button></div>
-          <p className="chapter-footnote">Your goal becomes the subject of your picture, painted in the style of the era that matches you.</p>
+          <VisitorPhotoPicker
+            photo={photo}
+            visitorName={session.name}
+            variant="journey"
+            onChange={dataUrl => {
+              setPhoto(dataUrl);
+              setNotice('Your photo is ready — we’ll paint your face into your final picture.');
+            }}
+            onRemove={() => setPhoto('')}
+          />
+          <div className="quiz-nav"><button className="secondary-button" onClick={goBack}>← Back</button><button className="primary-button" disabled={!session.answers.final} onClick={goNext}>{photo ? 'Paint me into my future' : 'Finish my journey'} <span>↗</span></button></div>
+          <p className="chapter-footnote">{photo ? 'Your face and your goal will be painted together in the style of the era that matches you.' : 'Your goal becomes the subject of your picture, painted in the style of the era that matches you.'}</p>
         </div>}
         <div className="chapter-visual">
           {!isFinal ? <EraPanel eraId={chapter.id} label={chapter.name.toUpperCase()} />
-            : <div className={`visual-art ${leadingEra ? `visual-${leadingEra}` : ''}`}><div className="visual-orbit orbit-one" /><div className="visual-orbit orbit-two" /><div className="visual-core">✳</div><div className="visual-label">TODAY · YOUR FUTURE AWAITS</div></div>}
+            : <div className={`visual-art ${leadingEra ? `visual-${leadingEra}` : ''}`}>
+                <div className="visual-orbit orbit-one" />
+                <div className="visual-orbit orbit-two" />
+                {photo ? (
+                  <div className="visual-visitor-medallion">
+                    <img src={photo} alt={`${session.name}`} />
+                  </div>
+                ) : (
+                  <div className="visual-core">✳</div>
+                )}
+                <div className="visual-label">{photo ? `TODAY · ${session.name.toUpperCase()} IN THE PICTURE` : 'TODAY · YOUR FUTURE AWAITS'}</div>
+              </div>}
           <div className="visual-caption"><span>YOUR PICTURE SO FAR</span>
             {sofar.length === 0 ? <p>Each decision adds a detail to the picture of your future: its symbol, setting, expression, colour and composition. Your final choice decides what it shows.</p>
               : <ul className="sofar-list">{sofar.map(d => <li key={d.label}><span>{d.label}</span>{d.detail}</li>)}</ul>}
@@ -421,17 +455,26 @@ export default function Home() {
       </div>
     </section>}
 
-    {view === 'results' && session && <section className="stage-view"><div className="stage-copy"><p className="eyebrow">SIX CHOICES. ONE MONEY STORY.</p><h1>Every choice<br /><em>left a mark.</em></h1><p className="stage-lede">Across five eras of money, your decisions revealed how you save, spend, share and plan.</p><p className="stage-closing">Now, see the future those choices point to.</p><button className="primary-button" onClick={() => setView('portrait')}>Reveal my money story <span>↗</span></button><p className="stage-status" role="status">{generating || !session.portraitUrl ? 'YOUR STORY IS COMPLETE · YOUR PICTURE IS BEING PAINTED'
+    {view === 'results' && session && <section className="stage-view"><div className="stage-copy"><p className="eyebrow">SIX CHOICES. ONE MONEY STORY.</p><h1>Every choice<br /><em>left a mark.</em></h1><p className="stage-lede">Across five eras of money, your decisions revealed how you save, spend, share and plan.</p><p className="stage-closing">{photo ? 'Now, see yourself inside the future those choices point to.' : 'Now, see the future those choices point to.'}</p><button className="primary-button" onClick={() => setView('portrait')}>Reveal my money story <span>↗</span></button><p className="stage-status" role="status">{generating || !session.portraitUrl ? (photo ? 'YOUR STORY IS COMPLETE · PAINTING YOUR FACE INTO YOUR FUTURE' : 'YOUR STORY IS COMPLETE · YOUR PICTURE IS BEING PAINTED')
       : session.portraitSource === 'ai' ? 'YOUR MONEY STORY IS READY'
       : session.portraitSource === 'demo' ? 'YOUR STORY IS COMPLETE · DEMO MODE, SO YOU’LL SEE A PREVIEW PICTURE'
       : 'YOUR STORY IS COMPLETE · THE IMAGE SERVICE IS UNAVAILABLE RIGHT NOW, SO YOU’LL SEE A PREVIEW PICTURE'}</p></div></section>}
 
     {view === 'portrait' && session && profile && <PortraitView
       session={session} profile={profile} generating={generating}
+      photo={photo}
+      onPhotoChange={dataUrl => {
+        setPhoto(dataUrl);
+        void generatePortrait(session, dataUrl);
+      }}
+      onPhotoRemove={() => {
+        setPhoto('');
+        void generatePortrait(session, '');
+      }}
       exhibitSaving={exhibitSaving} exhibitError={exhibitError}
       onExhibitToggle={approved => void handleExhibitToggle(approved)}
       onExhibitUpdate={() => void submitToExhibit(session, profile, false)}
-      onRegenerate={() => void generatePortrait(session)} onReset={reset} onShare={() => void shareStory()}
+      onRegenerate={() => void generatePortrait(session, photo)} onReset={reset} onShare={() => void shareStory()}
     />}
 
     {notice && <div className="toast" role="status"><span>✳</span>{notice}<button onClick={() => setNotice('')} aria-label="Dismiss">×</button></div>}
@@ -463,12 +506,15 @@ function portraitFile(session: PortraitSession, profile: CharacterProfile) {
 
 function PortraitView(props: {
   session: PortraitSession; profile: CharacterProfile; generating: boolean;
+  photo: string;
+  onPhotoChange: (dataUrl: string) => void;
+  onPhotoRemove: () => void;
   exhibitSaving: boolean; exhibitError: string;
   onExhibitToggle: (approved: boolean) => void;
   onExhibitUpdate: () => void;
   onRegenerate: () => void; onReset: () => void; onShare: () => void;
 }) {
-  const { session, profile, generating, exhibitSaving, exhibitError } = props;
+  const { session, profile, generating, photo, exhibitSaving, exhibitError } = props;
   const { era, archetype, goal } = profile;
   const made = madeChoices(session.answers);
   const products = PRODUCT_MATCHES[profile.eraId];
@@ -494,21 +540,40 @@ function PortraitView(props: {
 
     {/* Part B — the future goal, painted */}
     <section className="portrait-section">
-      <div className="portrait-intro"><p className="eyebrow">YOUR FUTURE, PAINTED</p><h2>{goal.title},<br /><em>in the style of your era.</em></h2><p>Your hope for {goal.phrase}, painted in the artistic language of {midSentence(archetype.era)}.</p></div>
+      <div className="portrait-intro"><p className="eyebrow">YOUR FUTURE, PAINTED</p><h2>{goal.title},<br /><em>in the style of your era.</em></h2><p>{session.portraitFromPhoto ? `${session.name} inside your hope for ${goal.phrase}, painted in the artistic language of ${midSentence(archetype.era)}.` : `Your hope for ${goal.phrase}, painted in the artistic language of ${midSentence(archetype.era)}.`}</p></div>
       <figure className="portrait-frame">
         <div className="frame-top"><span>FIG. 01 — {session.name.toUpperCase()}</span><span>{archetype.era.toUpperCase()}</span></div>
         <div className="portrait-canvas">
           {session.portraitUrl ? <img src={session.portraitUrl} alt={`${goal.title}, painted in the style of ${archetype.era}`} />
-            : <div className={`visual-art visual-${profile.eraId}`}><div className="visual-orbit orbit-one" /><div className="visual-core">{ERA_GLYPHS[profile.eraId - 1]}</div><div className="visual-label">{generating ? 'PAINTING YOUR FUTURE…' : 'PICTURE PENDING'}</div></div>}
+            : <div className={`visual-art visual-${profile.eraId}`}><div className="visual-orbit orbit-one" /><div className="visual-core">{ERA_GLYPHS[profile.eraId - 1]}</div><div className="visual-label">{generating ? (photo ? 'PAINTING YOUR FACE INTO YOUR FUTURE…' : 'PAINTING YOUR FUTURE…') : 'PICTURE PENDING'}</div></div>}
         </div>
-        <figcaption className="frame-bottom"><span>YOUR CHOICES → YOUR FUTURE</span><span>{session.portraitSource === 'ai' ? era.period.toUpperCase() : session.portraitUrl ? 'PREVIEW' : ''}</span></figcaption>
+        <figcaption className="frame-bottom">
+          <span>{session.portraitFromPhoto ? 'YOU → YOUR FUTURE' : 'YOUR CHOICES → YOUR FUTURE'}</span>
+          <span>
+            {session.portraitSource === 'ai'
+              ? (session.portraitFromPhoto ? `WITH YOUR FACE · ${era.period.toUpperCase()}` : era.period.toUpperCase())
+              : session.portraitUrl
+                ? (session.portraitFromPhoto ? 'PREVIEW · WITH YOUR FACE' : 'PREVIEW')
+                : ''}
+          </span>
+        </figcaption>
       </figure>
-      {!generating && session.portraitSource === 'unavailable' && <div className="service-note" role="status"><b>Your journey is complete, and your results are saved.</b> The image service isn&apos;t available right now, so this is a preview in your era&apos;s style. <button className="inline-link" onClick={props.onRegenerate}>Try painting again</button></div>}
-      {!generating && session.portraitSource === 'demo' && <div className="service-note" role="status"><b>Your journey is complete.</b> This page is in demo mode, so this is a preview in your era&apos;s style.</div>}
+      {!generating && session.portraitSource === 'unavailable' && <div className="service-note" role="status"><b>Your journey is complete, and your results are saved.</b> The AI image service isn&apos;t available right now, so this is a styled preview in your era&apos;s palette{session.portraitFromPhoto ? ' featuring your photo' : ''}. <button className="inline-link" onClick={props.onRegenerate}>Try painting again</button></div>}
+      {!generating && session.portraitSource === 'demo' && <div className="service-note" role="status"><b>Your journey is complete.</b> This page is in demo mode, so this is a styled preview in your era&apos;s palette{session.portraitFromPhoto ? ' featuring your photo' : ''}.</div>}
       <div className="portrait-explanation"><span>HOW YOUR CHOICES SHAPED IT</span><p>{profile.explanation.join(' ')}</p></div>
       <div className="portrait-actions">
         <button className="secondary-button" onClick={props.onRegenerate} disabled={generating}>{generating ? 'Painting…' : session.portraitSource === 'ai' ? 'Paint another version' : 'Paint my picture'}</button>
       </div>
+
+      {/* Add, retake or remove visitor face photo for the final artwork */}
+      <VisitorPhotoPicker
+        photo={photo}
+        visitorName={session.name}
+        variant="portrait"
+        disabled={generating}
+        onChange={props.onPhotoChange}
+        onRemove={props.onPhotoRemove}
+      />
 
       {/* User approval tickbox for the public Exhibit */}
       <div className={`exhibit-consent ${isExhibited ? 'is-approved' : ''}`} id="exhibit-approval">
@@ -538,7 +603,7 @@ function PortraitView(props: {
           <span className="exhibit-checkbox-copy">
             <b>Approve &amp; display my generated artworks on the Exhibit page</b>
             <small>
-              Tick this box to showcase your painted future and all five era artworks alongside your first name ({session.name}), money persona and matched era on the public Exhibit page. Untick at any time to remove them.
+              Tick this box to showcase your {session.portraitFromPhoto ? 'painted portrait (featuring your likeness)' : 'painted future'} and all five era artworks alongside your first name ({session.name}), money persona and matched era on the public Exhibit page. Untick at any time to remove them.
             </small>
           </span>
         </label>

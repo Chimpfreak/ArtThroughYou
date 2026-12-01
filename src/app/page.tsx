@@ -1,21 +1,15 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ERAS } from '@/lib/eras';
 import { ARCHETYPES, CHAPTERS, CHAPTER_DIMENSIONS, FINAL_QUESTION, GOALS, QUALITIES, QUALITY_LABELS, STEPS, buildProfile, chapterArtPrompt, chapterKey, chosenGoal, madeChoices, portraitDetails, rankEras, type CharacterProfile, type EraId } from '@/lib/quiz';
 import { FAB_DISCLAIMER, FAB_HOME, PRODUCT_MATCHES } from '@/lib/fab-products';
-import type { PortraitSession } from '@/lib/types';
+import { COLLECTION_MARKS, makeFallbackChapterArt, makeFallbackPortrait } from '@/lib/fallback-art';
+import { prepareExhibitImage } from '@/lib/image-utils';
+import type { ExhibitChapterArt, ExhibitEntry, PortraitSession } from '@/lib/types';
 
 const STORAGE_KEY = 'fab-five-eras-of-money';
 const ERA_GLYPHS = ['✳', '◈', '⌁', '〰', '✧'];
-/** Marks on the personal collection cards, one per era: zigzag, diamond, circle, wave, four-point star. */
-const COLLECTION_MARKS = [
-  'M6 30 L18 18 L26 26 L38 14',
-  'M22 6 L38 22 L22 38 L6 22 Z',
-  'M22 6 A16 16 0 1 1 21.99 6 Z',
-  'M4 24 Q11 12 18 22 T32 22 T42 18',
-  'M22 4 Q24 20 40 22 Q24 24 22 40 Q20 24 4 22 Q20 20 22 4 Z'
-];
-const ERA_COLOURS = ['#b5642f', '#1f5a7a', '#c2582e', '#c79a3e', '#5b4bb5'];
 
 const uid = () => typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `portrait-${Date.now()}`;
 /** Stable per-session shuffle, so answer positions don't give away which era they lean towards. */
@@ -34,20 +28,6 @@ const HOW_STEPS = [
 
 type View = 'home' | 'intro' | 'quiz' | 'results' | 'portrait';
 
-/** Offline stand-in portrait used in demo mode or when image generation fails. */
-function makeFallbackPortrait(eraId: EraId, caption: string, seedText: string) {
-  const c = ERA_COLOURS[eraId - 1];
-  let seed = 0; for (const ch of seedText) seed = (seed * 17 + ch.charCodeAt(0)) % 100;
-  const shapes = eraId === 1 ? `<path d="M110 260 Q160 80 240 180 T390 180"/><path d="M190 230 l30 -45 30 45"/><circle cx="300" cy="140" r="36"/>`
-    : eraId === 2 ? `<path d="M100 90 H400 V330 H100 Z"/><path d="M140 280 L250 100 L360 280 Z"/><circle cx="250" cy="180" r="42"/>`
-    : eraId === 3 ? `<path d="M90 330 L180 90 L330 90 L410 330 Z"/><path d="M170 300 Q250 100 330 300"/><circle cx="250" cy="145" r="38"/>`
-    : eraId === 4 ? `<path d="M60 250 Q140 90 220 220 T420 180"/><circle cx="155" cy="135" r="60"/><path d="M80 300 Q210 230 400 310"/>`
-    : `<circle cx="250" cy="205" r="110"/><path d="M250 55 L300 205 L250 355 L200 205 Z"/><path d="M100 205 L250 155 L400 205 L250 255 Z"/>`;
-  const safeCaption = caption.replace(/[<>&"]/g, '');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="${c}"/><stop offset="1" stop-color="#201b1a"/></linearGradient><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3"/><feColorMatrix values=".4 0 0 0 0 .3 .2 0 0 0 .2 0 .2 0 0 0 0 0 .13 0"/></filter></defs><rect width="500" height="500" fill="url(#g)"/><g transform="translate(0 30)" fill="none" stroke="#f1d8a5" stroke-width="${eraId === 1 ? 13 : 5}" stroke-linecap="round" stroke-linejoin="round" opacity=".9">${shapes}</g><g fill="#f4dfb9" opacity=".7"><circle cx="${seed + 65}" cy="70" r="5"/><circle cx="${seed + 355}" cy="410" r="8"/></g><rect width="500" height="500" filter="url(#n)" opacity=".22"/><text x="250" y="465" font-family="Georgia" font-size="15" letter-spacing="2" text-anchor="middle" fill="#fff1d8" opacity=".8">${safeCaption}</text></svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
 export default function Home() {
   const [session, setSession] = useState<PortraitSession | null>(null);
   const [name, setName] = useState('');
@@ -57,13 +37,28 @@ export default function Home() {
   const [aiMode, setAiMode] = useState(true);
   useEffect(() => { if (new URLSearchParams(window.location.search).has('demo')) setAiMode(false); }, []);
   const [generating, setGenerating] = useState(false);
+  const [exhibitSaving, setExhibitSaving] = useState(false);
+  const [exhibitError, setExhibitError] = useState('');
+  const [exhibitPreview, setExhibitPreview] = useState<ExhibitEntry[]>([]);
+  const [exhibitTotal, setExhibitTotal] = useState(0);
+  const syncedChapterSigRef = useRef('');
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const s = JSON.parse(saved) as PortraitSession;
+        const parsed = JSON.parse(saved) as PortraitSession;
+        const s: PortraitSession = parsed.manageToken ? parsed : { ...parsed, manageToken: uid() };
         setSession(s); setName(s.name);
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('view') === 'portrait' && s.completed) {
+          setView('portrait');
+          if (window.location.hash === '#exhibit-approval') {
+            window.setTimeout(() => {
+              document.getElementById('exhibit-approval')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 120);
+          }
+        }
       }
     } catch { try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage unavailable */ } }
   }, []);
@@ -76,6 +71,24 @@ export default function Home() {
     }
   }, [session]);
 
+  const loadExhibitPreview = useCallback(async () => {
+    try {
+      const res = await fetch('/api/exhibit', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data?.entries)) {
+        setExhibitPreview((data.entries as ExhibitEntry[]).slice(0, 4));
+        setExhibitTotal(typeof data.total === 'number' ? data.total : data.entries.length);
+      }
+    } catch {
+      /* preview is optional */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (view === 'home') void loadExhibitPreview();
+  }, [view, loadExhibitPreview]);
+
   const profile = useMemo(() => session ? buildProfile(session.answers) : null, [session?.answers]);
   const step = session?.step ?? 0;
   const isFinal = step === STEPS - 1;
@@ -86,16 +99,16 @@ export default function Home() {
   const leadingEra = made.length ? rankEras(session!.answers)[0] : null;
 
   const start = () => {
-    const s: PortraitSession = { id: uid(), name: name.trim() || 'Traveller', answers: {}, step: 0, completed: false, createdAt: new Date().toISOString() };
-    setSession(s); setNotice(''); setView('intro');
+    const s: PortraitSession = { id: uid(), manageToken: uid(), name: name.trim() || 'Traveller', answers: {}, step: 0, completed: false, createdAt: new Date().toISOString() };
+    setSession(s); setNotice(''); setExhibitError(''); syncedChapterSigRef.current = ''; setView('intro');
   };
   const resume = () => {
     if (!session) return;
-    setNotice(''); setView(session.completed ? 'portrait' : 'quiz');
+    setNotice(''); setExhibitError(''); setView(session.completed ? 'portrait' : 'quiz');
   };
   const reset = () => {
     try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage unavailable */ }
-    setSession(null); setName(''); setNotice(''); setView('home');
+    setSession(null); setName(''); setNotice(''); setExhibitError(''); syncedChapterSigRef.current = ''; setView('home');
   };
 
   const choose = (optionId: string) => {
@@ -143,6 +156,125 @@ export default function Home() {
     setGenerating(false);
   };
 
+  /** Builds and submits an approved artwork entry (main painted future + all 5 era chapter artworks) to the public Exhibit. */
+  const submitToExhibit = useCallback(async (s: PortraitSession, p: CharacterProfile, silent = false) => {
+    if (!s.portraitUrl) return;
+    const token = s.manageToken || uid();
+    if (!silent) { setExhibitSaving(true); setExhibitError(''); }
+
+    try {
+      const preparedImage = await prepareExhibitImage(s.portraitUrl, 960, 0.84);
+      const allMade = madeChoices(s.answers);
+      const fallbackSource = aiMode ? 'unavailable' : 'demo';
+      const chapterArt: ExhibitChapterArt[] = await Promise.all(
+        allMade.map(async m => {
+          const generated = s.chapterArt?.[m.eraId]?.choiceId === m.choice.id ? s.chapterArt[m.eraId].url : null;
+          const imageUrl = generated
+            ? await prepareExhibitImage(generated, 560, 0.8)
+            : makeFallbackChapterArt(m.eraId, m.choice.title, `${s.id}-${m.eraId}-${m.choice.id}`);
+          return {
+            eraId: m.eraId,
+            eraName: m.era.name,
+            choiceTitle: m.choice.title,
+            reflection: m.effect.reflection,
+            imageUrl,
+            imageSource: generated ? 'ai' : fallbackSource
+          };
+        })
+      );
+
+      const res = await fetch('/api/exhibit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: s.id,
+          manageToken: token,
+          visitorName: s.name,
+          eraId: p.eraId,
+          eraName: p.archetype.era,
+          eraPeriod: p.era.period,
+          personaTitle: p.archetype.title,
+          goalTitle: p.goal.title,
+          goalPhrase: p.goal.phrase,
+          coreQuality: p.coreQuality,
+          explanation: p.explanation.join(' '),
+          imageUrl: preparedImage,
+          imageSource: s.portraitSource || 'unavailable',
+          chapterArt,
+          approved: true
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.entry?.id) {
+        throw new Error(data?.error || 'Could not display your artwork in the Exhibit right now.');
+      }
+
+      const aiReadySig = allMade
+        .filter(m => s.chapterArt?.[m.eraId]?.choiceId === m.choice.id)
+        .map(m => `${m.eraId}-${m.choice.id}`)
+        .join(',');
+      syncedChapterSigRef.current = `${s.id}:${aiReadySig}`;
+      setSession(cur => cur && cur.id === s.id
+        ? { ...cur, manageToken: token, exhibitApproved: true, exhibitEntryId: data.entry.id, exhibitPublishedUrl: s.portraitUrl }
+        : cur);
+      if (!silent) {
+        setNotice(s.exhibitApproved ? 'Your Exhibit artworks have been updated.' : 'Your artworks are now on display in the Exhibit.');
+        void loadExhibitPreview();
+      }
+    } catch (error) {
+      if (!silent) {
+        setExhibitError(error instanceof Error ? error.message : 'Could not publish your artworks right now.');
+      }
+    } finally {
+      if (!silent) setExhibitSaving(false);
+    }
+  }, [aiMode, loadExhibitPreview]);
+
+  /** Handles ticking or unticking the Exhibit approval checkbox. */
+  const handleExhibitToggle = async (approved: boolean) => {
+    if (!session || !profile) return;
+    if (approved) {
+      await submitToExhibit(session, profile, false);
+      return;
+    }
+
+    setExhibitSaving(true);
+    setExhibitError('');
+    try {
+      if (session.manageToken) {
+        const res = await fetch('/api/exhibit', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: session.id, manageToken: session.manageToken })
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.error || 'Could not remove your artwork from the Exhibit.');
+      }
+      syncedChapterSigRef.current = '';
+      setSession(cur => cur && cur.id === session.id
+        ? { ...cur, exhibitApproved: false, exhibitEntryId: undefined, exhibitPublishedUrl: undefined }
+        : cur);
+      setNotice('Your artwork has been removed from the Exhibit.');
+      void loadExhibitPreview();
+    } catch (error) {
+      setExhibitError(error instanceof Error ? error.message : 'Could not update your Exhibit approval right now.');
+    } finally {
+      setExhibitSaving(false);
+    }
+  };
+
+  // If background chapter artworks finish after the visitor already approved this exact portrait, sync them quietly.
+  useEffect(() => {
+    if (!session || !profile || !session.exhibitApproved || !session.portraitUrl) return;
+    if (session.exhibitPublishedUrl !== session.portraitUrl || exhibitSaving || generating) return;
+    const readyMade = madeChoices(session.answers).filter(m => session.chapterArt?.[m.eraId]?.choiceId === m.choice.id);
+    const sig = `${session.id}:${readyMade.map(m => `${m.eraId}-${m.choice.id}`).join(',')}`;
+    if (readyMade.length > 0 && sig !== syncedChapterSigRef.current) {
+      syncedChapterSigRef.current = sig;
+      void submitToExhibit(session, profile, true);
+    }
+  }, [session, profile, exhibitSaving, generating, submitToExhibit]);
+
   /** Shares the story (with the portrait when the device supports file sharing), or copies it as a fallback. */
   const shareStory = async () => {
     if (!session || !profile) return;
@@ -168,13 +300,74 @@ export default function Home() {
   };
 
   return <main className="app-shell">
-    <header className="topbar"><a className="brand" href="#top" onClick={e => { e.preventDefault(); setView('home'); }}><span className="brand-mark">FAB</span><span>FIVE ERAS OF MONEY</span></a><div className="top-right"><span className="edition">A MONEY STORY FOR FAB CUSTOMERS</span><span className="prototype-tag" title="Concept prototype pending FAB review">{aiMode ? 'PROTOTYPE' : 'PROTOTYPE · DEMO'}</span></div></header>
+    <header className="topbar">
+      <a className="brand" href="#top" onClick={e => { e.preventDefault(); setView('home'); }}>
+        <span className="brand-mark">FAB</span><span>FIVE ERAS OF MONEY</span>
+      </a>
+      <div className="top-right">
+        <nav className="top-nav" aria-label="Primary">
+          <Link className="nav-link" href="/exhibit">EXHIBIT{exhibitTotal > 0 ? ` (${exhibitTotal})` : ''}</Link>
+        </nav>
+        <span className="edition">A MONEY STORY FOR FAB CUSTOMERS</span>
+        <span className="prototype-tag" title="Concept prototype pending FAB review">{aiMode ? 'PROTOTYPE' : 'PROTOTYPE · DEMO'}</span>
+      </div>
+    </header>
 
     {view === 'home' && <section className="hero" id="top"><div className="hero-copy"><p className="eyebrow">FIVE ERAS. SIX CHOICES. ONE MONEY STORY.</p><h1 className="balance">What does your money say about <em>you</em>?</h1><p className="hero-lede">Travel through five eras of money in this region, from ancient copper trade to today&apos;s digital payments. Make the choices that feel like yours. At the end, discover your money persona, see your future goal brought to life, and find FAB products that may suit you.</p><div className="hero-actions"><div className="name-field"><label htmlFor="visitor">YOUR FIRST NAME</label><input id="visitor" value={name} onChange={e => setName(e.target.value)} placeholder="Enter your first name" maxLength={32} autoComplete="given-name" /></div><button className="primary-button" onClick={session ? resume : start}>{session ? (session.completed ? 'View your money story' : 'Continue your journey') : 'Discover your money story'} <span>↗</span></button></div><div className="hero-note">NO ACCOUNT NEEDED · NO FINANCIAL DETAILS ASKED · ABOUT 3–5 MINUTES{session && <> · <button className="inline-link" onClick={reset}>START OVER</button></>}</div></div><div className="hero-art"><div className="art-frame"><div className="frame-top">FIG. 01 — YOUR MONEY STORY</div><div className="collage"><div className="collage-disc" /><div className="collage-line" /><div className="collage-hand">◎</div><div className="collage-caption">Every choice<br />leaves a mark.</div></div><div className="frame-bottom"><span>FROM COPPER TO A TAP</span></div></div><div className="floating-note">A PERSONAL<br />MONEY HISTORY <span>◎</span></div></div><div className="hero-bottom"><span>SCROLL TO EXPLORE</span><span>↓</span><span>A CONCEPT FOR FIRST ABU DHABI BANK</span></div></section>}
 
     {view === 'home' && <section className="how-section"><div className="section-heading"><div><p className="eyebrow">HOW IT WORKS</p><h2>A money story<br />shaped by your choices.</h2></div></div><ol className="how-steps">{HOW_STEPS.map((step, i) => <li className="how-step" key={step.title}><span className="how-number">0{i + 1}</span><h3>{step.title}</h3><p>{step.description}</p></li>)}</ol></section>}
 
     {view === 'home' && <section className="eras-section"><div className="section-heading"><div><p className="eyebrow">THE FIVE ERAS OF MONEY</p><h2>Five eras.<br />Five ways with money.</h2></div><p>Your choices will reveal which money persona reflects you best. Each era brings a different way of earning, saving, sharing and planning.</p></div><div className="era-strip">{ERAS.map((e, i) => { const a = ARCHETYPES[e.id as EraId]; return <article className="era-tile" key={e.id}><div className={`era-thumb era-${e.id}`}>{e.image ? <img src={e.image} alt={e.imageAlt} style={{ objectPosition: e.imagePosition }} /> : <b>{ERA_GLYPHS[i]}</b>}<span>0{i + 1}</span></div><p className="era-period">0{i + 1} — {a.era} · {e.period}</p><h3>{a.title}</h3><p>{a.description}</p></article>; })}</div></section>}
+
+    {view === 'home' && <section className="exhibit-preview-section">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">THE PUBLIC EXHIBIT</p>
+          <h2>Futures painted<br /><em>by fellow visitors.</em></h2>
+        </div>
+        <div className="exhibit-preview-aside">
+          <p>Visitors can approve displaying their painted future on our public Exhibit wall. Explore the gallery of money stories shared so far.</p>
+          <Link className="secondary-button exhibit-preview-cta" href="/exhibit">Explore the Exhibit{exhibitTotal > 0 ? ` (${exhibitTotal})` : ''} <span>↗</span></Link>
+        </div>
+      </div>
+      {exhibitPreview.length > 0 ? (
+        <div className="exhibit-preview-grid">
+          {exhibitPreview.map((entry, idx) => (
+            <Link className="exhibit-preview-card" href="/exhibit" key={entry.id}>
+              <div className="exhibit-frame">
+                <div className="frame-top">
+                  <span>NO. {String(exhibitTotal - idx).padStart(2, '0')} — {entry.visitorName.toUpperCase()}</span>
+                  <span>{entry.eraName.toUpperCase()}</span>
+                </div>
+                <div className="exhibit-canvas">
+                  <img src={entry.imageUrl} alt={`${entry.goalTitle}, painted for ${entry.visitorName}`} loading="lazy" />
+                </div>
+                <div className="frame-bottom">
+                  <span>{entry.goalTitle.toUpperCase()}</span>
+                  <span>{entry.personaTitle.toUpperCase()}</span>
+                </div>
+                {entry.chapterArt.length > 0 && (
+                  <div className="exhibit-preview-chapters" aria-label={`${entry.chapterArt.length} chapter artworks`}>
+                    {entry.chapterArt.map(ch => (
+                      <img key={ch.eraId} src={ch.imageUrl} alt={`${ch.eraName}: ${ch.choiceTitle}`} loading="lazy" />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <div className="exhibit-preview-banner">
+          <span className="exhibit-preview-mark" aria-hidden="true">◎</span>
+          <div>
+            <h3>Be among the first on the Exhibit wall.</h3>
+            <p>Complete your five-era journey and tick the approval box beneath your artwork to display it alongside fellow visitors.</p>
+          </div>
+          <Link className="primary-button" href="/exhibit">Visit the Exhibit <span>↗</span></Link>
+        </div>
+      )}
+    </section>}
 
     {view === 'intro' && session && <section className="stage-view"><div className="stage-copy"><p className="eyebrow">YOUR STORY BEGINS HERE</p><h1>Every choice<br /><em>leaves a mark.</em></h1><p className="stage-lede">Six choices. No right or wrong answers, and no financial details needed. Just the decisions that feel most like you.</p><p className="stage-closing">Let&apos;s discover your money story.</p><button className="primary-button" onClick={() => setView('quiz')}>Begin <span>↗</span></button></div></section>}
 
@@ -234,11 +427,21 @@ export default function Home() {
 
     {view === 'portrait' && session && profile && <PortraitView
       session={session} profile={profile} generating={generating}
+      exhibitSaving={exhibitSaving} exhibitError={exhibitError}
+      onExhibitToggle={approved => void handleExhibitToggle(approved)}
+      onExhibitUpdate={() => void submitToExhibit(session, profile, false)}
       onRegenerate={() => void generatePortrait(session)} onReset={reset} onShare={() => void shareStory()}
     />}
 
     {notice && <div className="toast" role="status"><span>✳</span>{notice}<button onClick={() => setNotice('')} aria-label="Dismiss">×</button></div>}
-    <footer className="footer"><a className="brand" href="#top" onClick={e => { e.preventDefault(); setView('home'); }}><span className="brand-mark">FAB</span><span>FIVE ERAS OF MONEY</span></a><span>CONCEPT PROTOTYPE · PENDING FAB REVIEW</span><a className="footer-link" href={FAB_HOME} target="_blank" rel="noreferrer">BANKFAB.COM ↗</a></footer>
+    <footer className="footer">
+      <a className="brand" href="#top" onClick={e => { e.preventDefault(); setView('home'); }}><span className="brand-mark">FAB</span><span>FIVE ERAS OF MONEY</span></a>
+      <span>CONCEPT PROTOTYPE · PENDING FAB REVIEW</span>
+      <div className="footer-links">
+        <Link className="footer-link" href="/exhibit">THE EXHIBIT</Link>
+        <a className="footer-link" href={FAB_HOME} target="_blank" rel="noreferrer">BANKFAB.COM ↗</a>
+      </div>
+    </footer>
   </main>;
 }
 
@@ -259,13 +462,22 @@ function portraitFile(session: PortraitSession, profile: CharacterProfile) {
 
 function PortraitView(props: {
   session: PortraitSession; profile: CharacterProfile; generating: boolean;
+  exhibitSaving: boolean; exhibitError: string;
+  onExhibitToggle: (approved: boolean) => void;
+  onExhibitUpdate: () => void;
   onRegenerate: () => void; onReset: () => void; onShare: () => void;
 }) {
-  const { session, profile, generating } = props;
+  const { session, profile, generating, exhibitSaving, exhibitError } = props;
   const { era, archetype, goal } = profile;
   const made = madeChoices(session.answers);
   const products = PRODUCT_MATCHES[profile.eraId];
   const portraitFileName = portraitFile(session, profile);
+  const isExhibited = Boolean(session.exhibitApproved);
+  const hasNewerArtwork = Boolean(
+    isExhibited && session.portraitUrl && session.exhibitPublishedUrl && session.exhibitPublishedUrl !== session.portraitUrl
+  );
+  const checkboxDisabled = generating || exhibitSaving || !session.portraitUrl;
+
   return <section className="portrait-view">
     {/* Part A — money persona */}
     <div className="gallery-header"><p className="eyebrow">YOUR MONEY PERSONA</p><h1>{session.name},<br /><em>this is your <span className="nowrap">money story.</span></em></h1><p>Five eras. Six decisions. One money profile shaped by the choices you made.</p></div>
@@ -295,6 +507,70 @@ function PortraitView(props: {
       <div className="portrait-explanation"><span>HOW YOUR CHOICES SHAPED IT</span><p>{profile.explanation.join(' ')}</p></div>
       <div className="portrait-actions">
         <button className="secondary-button" onClick={props.onRegenerate} disabled={generating}>{generating ? 'Painting…' : session.portraitSource === 'ai' ? 'Paint another version' : 'Paint my picture'}</button>
+      </div>
+
+      {/* User approval tickbox for the public Exhibit */}
+      <div className={`exhibit-consent ${isExhibited ? 'is-approved' : ''}`} id="exhibit-approval">
+        <div className="exhibit-consent-head">
+          <span className="exhibit-consent-eyebrow">PUBLIC EXHIBIT · VISITOR APPROVAL</span>
+          <span className={`exhibit-consent-status ${isExhibited ? 'is-live' : ''}`} role="status">
+            {exhibitSaving ? 'SAVING…' : isExhibited ? '✓ ON DISPLAY' : 'PRIVATE BY DEFAULT'}
+          </span>
+        </div>
+
+        <label
+          className={`exhibit-checkbox ${checkboxDisabled ? 'is-disabled' : ''}`}
+          htmlFor="exhibit-approval-checkbox"
+        >
+          <input
+            id="exhibit-approval-checkbox"
+            type="checkbox"
+            checked={isExhibited}
+            disabled={checkboxDisabled}
+            onChange={e => props.onExhibitToggle(e.target.checked)}
+          />
+          <span className="exhibit-tickbox" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none">
+              <path d="M3.2 8.4L6.4 11.5L12.8 4.8" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+          <span className="exhibit-checkbox-copy">
+            <b>Approve &amp; display my generated artworks on the Exhibit page</b>
+            <small>
+              Tick this box to showcase your painted future and all five era artworks alongside your first name ({session.name}), money persona and matched era on the public Exhibit page. Untick at any time to remove them.
+            </small>
+          </span>
+        </label>
+
+        {hasNewerArtwork && (
+          <div className="exhibit-update-bar" role="status">
+            <span>You painted a new version since publishing.</span>
+            <button
+              type="button"
+              id="exhibit-update-version-btn"
+              className="inline-link"
+              onClick={props.onExhibitUpdate}
+              disabled={exhibitSaving || generating}
+            >
+              Update Exhibit with this version ↗
+            </button>
+          </div>
+        )}
+
+        {exhibitError && <p className="exhibit-consent-error" role="alert">{exhibitError}</p>}
+
+        <div className="exhibit-consent-foot">
+          <span>
+            {generating || !session.portraitUrl
+              ? 'Approval will unlock once your artwork finishes painting.'
+              : isExhibited
+                ? 'Your main artwork and five era artworks are live in the public Exhibit.'
+                : 'Nothing is shared publicly unless you tick the box above.'}
+          </span>
+          <Link className="exhibit-consent-link" href="/exhibit">
+            {isExhibited ? 'View in the Exhibit ↗' : 'Browse the Exhibit ↗'}
+          </Link>
+        </div>
       </div>
     </section>
 
@@ -334,6 +610,7 @@ function PortraitView(props: {
       <p className="closing-line">This is yours.</p>
       <div className="gallery-actions">
         {session.portraitUrl && <a className="primary-button" href={session.portraitUrl} download={portraitFileName}>Download my picture <span>↗</span></a>}
+        <Link className="secondary-button exhibit-action-link" href="/exhibit">Explore the Exhibit ↗</Link>
         <button className="secondary-button" onClick={props.onShare}>Share my money story</button>
         <button className="secondary-button" onClick={props.onReset}>Begin a new journey</button>
       </div>

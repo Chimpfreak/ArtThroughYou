@@ -1,4 +1,4 @@
-import type { Answers } from './quiz';
+import type { Answers, EraId } from './quiz';
 
 /** One visitor's journey: five chapters and a final reflection, saved in the browser. */
 export type PortraitSession = {
@@ -15,5 +15,61 @@ export type PortraitSession = {
   portraitFromPhoto?: boolean;
   /** Collection artworks keyed by chapter number; regenerated if the chapter's answer changes. */
   chapterArt?: Record<string, { choiceId: string; url: string }>;
+  /** Random client-only token used to authorise updating or removing this session's Exhibit entry. */
+  manageToken?: string;
+  /** True when the visitor has ticked the approval checkbox to display their artwork in the Exhibit. */
+  exhibitApproved?: boolean;
+  /** Public Exhibit entry id once approved and stored. */
+  exhibitEntryId?: string;
+  /** The portrait URL currently published to the Exhibit, used to detect regenerated versions. */
+  exhibitPublishedUrl?: string;
   createdAt: string;
+};
+
+/** One chapter artwork bundled with a visitor's approved Exhibit submission. */
+export type ExhibitChapterArt = {
+  eraId: EraId;
+  eraName: string;
+  choiceTitle: string;
+  reflection: string;
+  imageUrl: string;
+  imageSource?: 'ai' | 'demo' | 'unavailable';
+};
+
+/** Publicly visible artwork approved by a visitor for display on the Exhibit page. */
+export type ExhibitEntry = {
+  id: string;
+  visitorName: string;
+  eraId: EraId;
+  eraName: string;
+  eraPeriod: string;
+  personaTitle: string;
+  goalTitle: string;
+  goalPhrase: string;
+  coreQuality: string;
+  explanation: string;
+  imageUrl: string;
+  imageSource: 'ai' | 'demo' | 'unavailable';
+  chapterArt: ExhibitChapterArt[];
+  approved: true;
+  approvedAt: string;
+};
+
+/** Payload sent when a visitor approves displaying their artwork in the Exhibit. */
+export type ExhibitSubmission = {
+  sessionId: string;
+  manageToken: string;
+  visitorName: string;
+  eraId: EraId;
+  eraName: string;
+  eraPeriod: string;
+  personaTitle: string;
+  goalTitle: string;
+  goalPhrase: string;
+  coreQuality: string;
+  explanation: string;
+  imageUrl: string;
+  imageSource: 'ai' | 'demo' | 'unavailable';
+  chapterArt?: ExhibitChapterArt[];
+  approved: true;
 };

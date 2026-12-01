@@ -33,9 +33,15 @@ This branch (`fab-five-eras-of-money`) adapts the *Art Through You* project on `
 ## Privacy by design
 
 - No financial details are asked (no salary, balances or account numbers). The only personal input is a first name.
-- Progress is stored only in the visitor's browser (`localStorage`). Nothing is sent to a database.
+- Progress stays in the visitor's browser (`localStorage`) by default. Nothing is displayed publicly unless the visitor explicitly ticks the **Exhibit approval** checkbox on their results page (and unticking removes it at any time).
 - Image prompts sent to the image service contain only the choices, never the visitor's name.
 - The original project's photo upload was removed for this use case. Sending customers' face images to a third-party AI service needs FAB data-protection approval first.
+
+## Public Exhibit (`/exhibit`)
+
+- Visitors can tick the approval checkbox beneath their generated artwork on the results page to showcase their painted future **and all five era chapter artworks** directly on `/exhibit`, alongside their first name, money persona, matched era, and story.
+- Unticking the checkbox — or clicking **Remove my artworks from Exhibit** directly on their showcase — immediately removes their collection using a private per-session token.
+- Persistence uses Supabase (`supabase/migrations/002_exhibit.sql`) when `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are configured, and falls back to a local JSON file (`.data/exhibit.json`) for zero-config local development.
 
 ## Run locally
 
@@ -61,17 +67,24 @@ This prototype is built to be ready for FAB's review, not to bypass it. Before a
 - **Brand:** replace the placeholder colour tokens in `src/app/globals.css` and the text "FAB" mark with FAB's official brand assets.
 - **Arabic:** add a full Arabic version with right-to-left layout.
 - **AI imagery:** approve the use of AI-generated images for customers, and the image provider's data handling. Review image prompts for cultural sensitivity.
-- **Hosting and security:** deploy on FAB-approved infrastructure, and add rate limiting to `/api/artwork`.
+- **Hosting and security:** deploy on FAB-approved infrastructure, configure Supabase (`002_exhibit.sql`) for persistent Exhibit storage, and add rate limiting to `/api/artwork` and `/api/exhibit`.
 - **Accessibility:** run an audit against FAB's accessibility statement.
 
 ## Project structure
 
 ```text
-src/app/page.tsx           The journey and results UI
-src/app/api/artwork/       Cloudflare FLUX image endpoint
-src/lib/eras.ts            The five eras of money: scenes, questions, choices, historical notes
-src/lib/quiz.ts            Money profile, personas, goals, matching and image prompts
-src/lib/fab-products.ts    Indicative FAB product matches and disclaimer
-src/lib/cloudflare-ai.ts   Cloudflare Workers AI helper
-src/lib/types.ts           Saved session type
+src/app/page.tsx                The journey, results UI and Exhibit approval tickbox
+src/app/exhibit/page.tsx        The public Exhibit gallery page (/exhibit)
+src/app/exhibit/ExhibitGallery.tsx  Direct multi-artwork visitor showcases and era filters
+src/app/api/artwork/            Cloudflare FLUX image endpoint
+src/app/api/exhibit/            Exhibit API (list, approve/publish, remove)
+src/lib/exhibit-store.ts        Exhibit persistence (Supabase + local JSON fallback)
+src/lib/fallback-art.ts         Era-styled preview SVG generators for portrait & chapters
+src/lib/image-utils.ts          Client-side image preparation for Exhibit uploads
+src/lib/eras.ts                 The five eras of money: scenes, questions, choices, historical notes
+src/lib/quiz.ts                 Money profile, personas, goals, matching and image prompts
+src/lib/fab-products.ts         Indicative FAB product matches and disclaimer
+src/lib/cloudflare-ai.ts        Cloudflare Workers AI helper
+src/lib/types.ts                Saved session and Exhibit types
+supabase/migrations/002_exhibit.sql  Supabase table schema for approved Exhibit artworks
 ```

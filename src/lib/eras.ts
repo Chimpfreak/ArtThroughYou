@@ -1,13 +1,120 @@
 export type Choice = { id: string; title: string; description: string; consequence: string };
 export type Era = {
-  id: number; name: string; period: string; eyebrow: string; title: string; intro: string;
-  scene: string; style: string; palette: string[]; symbolPrompt: string; fact: string; source: string;
+  id: number; name: string; period: string;
+  /** Optional reference image for the era (homepage tile and chapter panel), with alt text and crop focus. */
+  image?: string; imageAlt?: string; imagePosition?: string;
+  /** Chapter theme, shown after the period, e.g. 'THE AGE OF TRADE'. */
+  eyebrow: string;
+  /** Headline; titleEm is the italic second line. */
+  title: string; titleEm: string; intro: string;
+  scene: string;
+  /** The question shown above the choices. */
+  question: string;
+  /** Design note on what this chapter's decision reveals. Not shown to visitors. */
+  reveals: string;
+  /** The artistic language the visitor's future image is painted in when this era is their match. */
+  style: string;
+  /** Historical note. NEEDS FACT-CHECK by FAB before launch. */
+  fact: string; source: string;
   choices: Choice[];
 };
+
+// Five eras of money in this region. Historical notes are kept deliberately conservative and
+// must be reviewed by FAB (and ideally a historian) before customers see them.
 export const ERAS: Era[] = [
-  { id:1, name:'Prehistoric worlds', period:'c. 40,000–3,000 BCE', eyebrow:'CHAPTER 01 · THE FIRST MARKS', title:'Leave a trace', intro:'Before written words, people made images to remember, communicate and make sense of the world. You arrive at the mouth of a cave as evening settles over the land.', scene:'A small community has returned from a difficult journey. The walls are bare, the fire is low, and the group is waiting for someone to make the first mark.', style:'Paleolithic cave painting: mineral ochres, charcoal contours, rough limestone texture, simplified animal forms and hand stencils.', palette:['#b65b35','#d59a55','#27211e'], symbolPrompt:'a handprint and a small bird', fact:'Prehistoric artists used mineral pigments such as ochre and charcoal on rock surfaces. Some cave images depict animals, signs and hand stencils.', source:'The Metropolitan Museum of Art – Heilbrunn Timeline of Art History: https://www.metmuseum.org/toah/', choices:[{id:'A',title:'Follow the herds',description:'Record the animals that guide your community.',consequence:'You become an attentive observer, drawn to movement and the natural world.'},{id:'B',title:'Protect the fire',description:'Make a mark that gathers everyone together.',consequence:'You become a guardian, valuing belonging, warmth and shared memory.'},{id:'C',title:'Map the unknown',description:'Leave a sign pointing toward unexplored ground.',consequence:'You become a curious pathfinder, compelled by discovery.'},{id:'D',title:'Tell the night story',description:'Turn the wall into a scene the whole group can remember.',consequence:'You become a storyteller who gives shape to shared experience.'},{id:'E',title:'Leave a secret sign',description:'Make a mark whose meaning only a few people know.',consequence:'You become thoughtful and selective about what you reveal.'},{id:'F',title:'Celebrate the hunt',description:'Capture the skill and courage behind the journey.',consequence:'You become someone who honours effort, resilience and collective achievement.'}]},
-  { id:2, name:'Ancient civilisations', period:'c. 3,000 BCE–500 CE', eyebrow:'CHAPTER 02 · SIGNS OF LEGACY', title:'Make it last', intro:'Centuries pass. Your mark travels with you into a city of temples, painted walls and carefully recorded stories. Images now carry the weight of memory and power.', scene:'A craftsperson invites you to add a symbol to a ceremonial wall. It must speak to people who will live long after you.', style:'Ancient mural and relief traditions: flat areas of pigment, ordered profiles, symbolic scale, rhythmic borders and carefully arranged emblems.', palette:['#d4a64c','#276b69','#8e4938'], symbolPrompt:'the recurring bird or hand motif reimagined as a ceremonial emblem', fact:'Ancient Egyptian art often used composite views, registers and symbolic conventions. Other ancient cultures developed distinct mural, relief and vessel traditions.', source:'The British Museum collection and learning resources: https://www.britishmuseum.org/collection', choices:[{id:'A',title:'Honour your ancestors',description:'Turn your symbol into an emblem of remembrance.',consequence:'Your mark becomes a sign of continuity and care across generations.'},{id:'B',title:'Celebrate the living',description:'Place it among scenes of everyday community life.',consequence:'Your mark becomes a celebration of people and shared experience.'},{id:'C',title:'Record a discovery',description:'Give it a place in a story of exploration.',consequence:'Your mark becomes a guide to knowledge and possibility.'},{id:'D',title:'Build a meeting place',description:'Design a symbol that welcomes different people.',consequence:'You become a bridge-builder who creates spaces for connection.'},{id:'E',title:'Question the rulers',description:'Hide a message that asks who gets remembered.',consequence:'You become a challenger who looks beneath official stories.'},{id:'F',title:'Invent a tradition',description:'Create a ritual image people can make their own.',consequence:'You become a maker of rituals, meaning and belonging.'}]},
-  { id:3, name:'The Renaissance', period:'14th–16th century', eyebrow:'CHAPTER 03 · THE HUMAN GAZE', title:'See differently', intro:'Your emblem survives in a new age of workshops, observation and experiment. Artists study bodies, nature, architecture and light with renewed curiosity.', scene:'A patron asks you to create an image that reveals something about what it means to be human. You must decide what deserves to be seen.', style:'Renaissance-inspired painting: balanced composition, atmospheric perspective, naturalistic anatomy, controlled light and layered oil-paint texture.', palette:['#9c744d','#486b65','#d4bd91'], symbolPrompt:'the inherited emblem worked into a realistic object, garment or landscape detail', fact:'Renaissance artists developed and refined linear perspective, naturalistic representation and new approaches to anatomy, composition and oil painting.', source:'National Gallery, London – Art and artists: https://www.nationalgallery.org.uk/paintings', choices:[{id:'A',title:'Study the natural world',description:'Build your image around observation and detail.',consequence:'You become a careful investigator of the visible world.'},{id:'B',title:'Reveal inner character',description:'Make the human subject the centre of the work.',consequence:'You become interested in identity, emotion and human potential.'},{id:'C',title:'Imagine what could be',description:'Combine real places with an ambitious invention.',consequence:'You become a visionary, balancing evidence with imagination.'},{id:'D',title:'Challenge the ideal',description:'Show the imperfect details others overlook.',consequence:'You become an honest observer who values complexity over perfection.'},{id:'E',title:'Design a better city',description:'Use proportion and invention to imagine a new world.',consequence:'You become a systems thinker who sees beauty in how things fit together.'},{id:'F',title:'Capture a private moment',description:'Make a quiet scene feel monumental.',consequence:'You become attentive to intimacy, nuance and everyday humanity.'}]},
-  { id:4, name:'Impressionism', period:'c. 1860s–1890s', eyebrow:'CHAPTER 04 · THE MOMENT OF LIGHT', title:'Catch a feeling', intro:'The world no longer needs to stand still for a perfect record. You step outside the studio, where weather, colour and passing moments become the subject.', scene:'A fleeting scene is unfolding around you. You have only a moment to decide what matters most: the light, the movement or the memory it leaves.', style:'Impressionist-inspired painting: broken visible brushstrokes, luminous colour relationships, shifting natural light, atmospheric edges and an everyday moment.', palette:['#7d9b91','#e2bd78','#bd806d'], symbolPrompt:'the inherited emblem suggested through light, colour and brushwork rather than literal repetition', fact:'Impressionist artists explored modern life and changing light through visible brushwork, colour and often working outdoors. The movement was diverse, not a single formula.', source:'Musée d’Orsay – Collections: https://www.musee-orsay.fr/en', choices:[{id:'A',title:'Follow the light',description:'Let colour and atmosphere lead the composition.',consequence:'You learn to notice subtle change and fleeting beauty.'},{id:'B',title:'Follow the movement',description:'Capture the energy of people and the city.',consequence:'You learn to value spontaneity and the rhythm of everyday life.'},{id:'C',title:'Follow a memory',description:'Paint the feeling that remains after the scene is gone.',consequence:'You learn that perception is shaped by personal experience.'},{id:'D',title:'Break the rules',description:'Use unexpected colour and form to shift the mood.',consequence:'You become an experimenter who finds freedom in uncertainty.'},{id:'E',title:'Paint the crowd',description:'Let many small lives become one larger scene.',consequence:'You become interested in collective energy and shared space.'},{id:'F',title:'Stay with the quiet',description:'Notice a subtle moment most people pass by.',consequence:'You become patient, finding significance in stillness.'}]},
-  { id:5, name:'Digital & AI art', period:'21st century', eyebrow:'CHAPTER 05 · THE IMAGE REIMAGINED', title:'Become the medium', intro:'Your journey reaches a world where images can be coded, remixed and generated. The old symbol is still with you, but now you can decide what it becomes.', scene:'You are invited to collaborate with a generative system. It can transform your accumulated symbols, but the final direction remains yours to choose.', style:'Contemporary generative digital art: layered forms, luminous gradients, intentional geometry, rich material contrast and a surreal yet coherent composition.', palette:['#8c72d9','#46a69a','#e7a46c'], symbolPrompt:'all inherited symbols converging into one unmistakable, luminous personal motif', fact:'Contemporary digital art includes many practices: computer graphics, algorithmic and generative art, interactive media and AI-assisted image-making. These practices are not one unified style.', source:'Tate – Art Terms: https://www.tate.org.uk/art/art-terms', choices:[{id:'A',title:'Preserve the past',description:'Let every earlier mark remain visible in a new form.',consequence:'You become a keeper of memory, carrying the past forward.'},{id:'B',title:'Merge with the machine',description:'Blend human marks with algorithmic patterns.',consequence:'You become a collaborator, exploring shared authorship.'},{id:'C',title:'Invent a new world',description:'Use your symbols as seeds for something unprecedented.',consequence:'You become a world-builder, turning memory into possibility.'},{id:'D',title:'Make it open source',description:'Invite others to reshape the work with you.',consequence:'You become a generous collaborator who believes ideas grow when shared.'},{id:'E',title:'Protect human touch',description:'Keep the imperfect marks that make the work yours.',consequence:'You become an advocate for human agency, craft and intention.'},{id:'F',title:'Break the frame',description:'Turn the artwork into an experience people can enter.',consequence:'You become an experience-maker who blurs the line between art and life.'}]}
+  {
+    id: 1, name: 'The Age of Trade', period: 'c. 2500 BCE', eyebrow: 'BEFORE COINS',
+    title: 'Trade what you have', titleEm: 'for what you need.',
+    intro: 'Long before coins, people in this land traded copper from the mountains, dates and fish for grain, cloth and tools. Value was something you agreed on, face to face.',
+    scene: 'Your family has smelted a small stock of copper. A trading boat bound for distant ports waits at the shore, and what you do with your share is up to you.',
+    question: 'What do you do with what you have earned?',
+    reveals: 'Whether the visitor grows, protects, shares or enjoys their resources.',
+    style: 'Bronze Age rock-carving and copper-relief style: incised petroglyph lines, earthy copper, ochre and sandstone tones, simple stylised figures',
+    fact: 'Ancient Mesopotamian texts describe a land called Magan as a source of copper. Magan is widely identified with parts of today’s UAE and Oman, where archaeologists have found evidence of Bronze Age copper working.',
+    source: 'Magan (civilization): https://en.wikipedia.org/wiki/Magan_(civilization)',
+    choices: [
+      { id: 'A', title: 'Trade it all for growth', description: 'Exchange everything for goods in demand, to trade again for more.', consequence: 'You become someone who puts resources to work.' },
+      { id: 'B', title: 'Keep a reserve', description: 'Hold back part of the copper for leaner times.', consequence: 'You become someone who always keeps something in reserve.' },
+      { id: 'C', title: 'Provide for your family', description: 'Trade for the grain and cloth your family needs this season.', consequence: 'You become someone who puts the people you love first.' },
+      { id: 'D', title: 'Invest in a better boat', description: 'Trade for a sturdier boat that can reach richer markets.', consequence: 'You become someone who invests today for a better tomorrow.' },
+      { id: 'E', title: 'Bring home something beautiful', description: 'Trade for carnelian beads that catch the light.', consequence: 'You become someone who believes money should bring joy too.' },
+      { id: 'F', title: 'Lend to a neighbour', description: 'Help a neighbour whose catch failed, to be repaid next season.', consequence: 'You become someone who believes prosperity is shared.' }
+    ]
+  },
+  {
+    id: 2, name: 'The Pearling Era', period: 'Late 19th – early 20th century', eyebrow: 'THE PEARLING SEASON',
+    title: 'Dive deep,', titleEm: 'plan for the season.',
+    intro: 'For generations, pearling shaped life along this coast. Crews spent months at sea each summer, and a whole system of advances, debts and shares followed the season.',
+    scene: 'The diving season is about to begin. The captain offers you an advance on your share of the catch, and your family is waiting to hear what you decide.',
+    question: 'How do you prepare for an uncertain season?',
+    reveals: 'The visitor’s relationship with debt, risk, planning and family security.',
+    style: '19th-century Gulf maritime painting: wooden dhows under full sail, warm sea light, pearl-white, deep blue and weathered teak tones',
+    fact: 'Pearling was a major part of the Gulf economy until the early 20th century. Divers often received advances before the season, repaid from their share of the catch. The trade declined sharply from the 1930s as cultured pearls spread and the global depression hit demand.',
+    source: 'UNESCO – Pearling, Testimony of an Island Economy: https://whc.unesco.org/en/list/1364',
+    choices: [
+      { id: 'A', title: 'Take the advance and budget it', description: 'Accept it, and plan every coin until the boats return.', consequence: 'You become someone who makes a plan and sticks to it.' },
+      { id: 'B', title: 'Refuse the debt', description: 'Live on your savings rather than borrow against the catch.', consequence: 'You become someone who saves before spending.' },
+      { id: 'C', title: 'Leave it with your family', description: 'Make sure they are provided for while you are at sea.', consequence: 'You become someone who keeps the people you love safe.' },
+      { id: 'D', title: 'Dive the far oyster beds', description: 'Risk the deeper, richer waters for a bigger share.', consequence: 'You become someone who aims high and accepts the risk.' },
+      { id: 'E', title: 'Plan a homecoming feast', description: 'Promise yourself a celebration when the season ends.', consequence: 'You become someone who makes time to celebrate.' },
+      { id: 'F', title: 'Learn the merchant’s trade', description: 'Study how pearls are graded and sold, to earn more one day.', consequence: 'You become someone who invests in what you know.' }
+    ]
+  },
+  {
+    id: 3, name: 'A Crossroads of Currencies', period: 'Mid-20th century', eyebrow: 'MANY COINS, ONE CREEK',
+    title: 'Many currencies,', titleEm: 'one crossroads.',
+    intro: 'Before the dirham, many currencies passed through the region’s markets, including the silver Maria Theresa thaler, the Indian rupee and later a special Gulf rupee. Merchants, travellers and families moved between them every day.',
+    scene: 'Your dhow has docked at a busy creek. Traders from many ports are exchanging goods and coins, and you hold a season’s earnings in your hand.',
+    question: 'Where does your money go first?',
+    reveals: 'Whether the visitor prioritises experiences, saving, family, record-keeping or enterprise.',
+    style: 'Mid-century travel-poster style: bold flat shapes, dhow and creek silhouettes, saturated sunset oranges, teal and cream',
+    fact: 'In 1959 the Reserve Bank of India issued a Gulf rupee for use in the Gulf. After the rupee was devalued in 1966, Abu Dhabi adopted the Bahraini dinar and the other emirates adopted the Qatar–Dubai riyal, until the UAE dirham replaced them.',
+    source: 'Gulf rupee: https://en.wikipedia.org/wiki/Gulf_rupee',
+    choices: [
+      { id: 'A', title: 'Sail on to new markets', description: 'Travel to distant ports and see the world.', consequence: 'You become someone who collects experiences, not just things.' },
+      { id: 'B', title: 'Save it in silver', description: 'Keep your savings in coins that hold their value.', consequence: 'You become someone who protects what you have built.' },
+      { id: 'C', title: 'Send money home', description: 'Send most of it to family in another port.', consequence: 'You become someone who carries your family with you.' },
+      { id: 'D', title: 'Keep a careful ledger', description: 'Record every rupee that comes in and goes out.', consequence: 'You become someone who knows exactly where your money goes.' },
+      { id: 'E', title: 'Open a stall on the creek', description: 'Buy goods here to sell at a profit.', consequence: 'You become someone who sees opportunity everywhere.' },
+      { id: 'F', title: 'Buy a gift for someone you love', description: 'Choose silk or perfume from a distant market.', consequence: 'You become someone who shows love through what you share.' }
+    ]
+  },
+  {
+    id: 4, name: 'The Dirham', period: '1973 onwards', eyebrow: 'A CURRENCY FOR A NATION',
+    title: 'A new nation,', titleEm: 'a new dirham.',
+    intro: 'Soon after the UAE was formed, the country introduced its own currency. The dirham gave families and businesses across the seven emirates a shared way to save, spend and build.',
+    scene: 'It is 1973 and you are holding your first dirham notes. The country is growing fast around you: new roads, new schools and new banks opening their doors.',
+    question: 'What do you build with your first dirhams?',
+    reveals: 'What the visitor builds first: security, a family home, a business, connection, community or knowledge.',
+    style: '1970s Emirati modernist illustration: clean geometric forms, desert gold, sky blue and white, optimistic and bright',
+    fact: 'The UAE dirham was introduced in 1973 by the UAE Currency Board, replacing the currencies previously in use. The Central Bank of the UAE was established in 1980.',
+    source: 'Central Bank of the UAE: https://www.centralbank.ae',
+    choices: [
+      { id: 'A', title: 'Open your first bank account', description: 'Keep your money safe and watch it grow.', consequence: 'You become someone who builds on solid foundations.' },
+      { id: 'B', title: 'Save for a family home', description: 'Put a little aside every month for a home of your own.', consequence: 'You become someone who builds for the people you love.' },
+      { id: 'C', title: 'Start a business', description: 'Open a shop to serve the growing city.', consequence: 'You become someone who builds something of your own.' },
+      { id: 'D', title: 'Visit family abroad', description: 'Use your savings to reunite with people far away.', consequence: 'You become someone who values time with the people who matter.' },
+      { id: 'E', title: 'Support a community project', description: 'Contribute to a new school or gathering place in your neighbourhood.', consequence: 'You become someone who believes in building together.' },
+      { id: 'F', title: 'Learn to manage money', description: 'Learn how to budget and save before you spend.', consequence: 'You become someone who understands before acting.' }
+    ]
+  },
+  {
+    id: 5, name: 'Digital Money', period: 'Today', eyebrow: 'MONEY AT A TAP',
+    title: 'Money at the speed', titleEm: 'of a tap.',
+    intro: 'Today money moves through cards, apps and instant payments. The UAE has its own national card scheme, Jaywan, and the Central Bank is developing a digital form of the dirham.',
+    scene: 'Your salary has just arrived, and your phone lights up with options: save, spend, earn rewards, protect, plan.',
+    question: 'What do you do when your money is just a tap away?',
+    reveals: 'The visitor’s everyday money habits: automating, rewards, long-term growth, protection, experiences or family support.',
+    style: 'Contemporary digital art: luminous gradients, glowing threads of light, refined geometry and a calm, premium finish',
+    fact: 'Jaywan is the UAE’s national card scheme. The Central Bank of the UAE is also developing a digital form of the dirham as part of its programme to modernise the country’s financial infrastructure.',
+    source: 'Central Bank of the UAE: https://www.centralbank.ae',
+    choices: [
+      { id: 'A', title: 'Automate your savings', description: 'Move a set amount to savings the moment you are paid.', consequence: 'You become someone who makes good habits automatic.' },
+      { id: 'B', title: 'Earn rewards on every spend', description: 'Make everyday spending work harder for you.', consequence: 'You become someone who makes money work as you spend it.' },
+      { id: 'C', title: 'Grow it for the long term', description: 'Set money aside to grow over the years.', consequence: 'You become someone who thinks in years, not days.' },
+      { id: 'D', title: 'Protect against the unexpected', description: 'Make sure you are covered for life’s surprises.', consequence: 'You become someone who prepares for what life brings.' },
+      { id: 'E', title: 'Treat yourself to an experience', description: 'Book the trip or concert you have been dreaming of.', consequence: 'You become someone who believes life is for living.' },
+      { id: 'F', title: 'Send support to family', description: 'Transfer money to family instantly, wherever they are.', consequence: 'You become someone who stays close, wherever you are.' }
+    ]
+  }
 ];

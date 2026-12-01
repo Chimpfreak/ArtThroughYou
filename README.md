@@ -1,6 +1,41 @@
-# Art Through You
+# Five Eras of Money — a concept for First Abu Dhabi Bank
 
-An interactive, five-chapter journey through the evolution of art. Visitors make choices, carry symbols and themes between eras, and finish with a personal chronological gallery.
+An interactive journey through five eras of money in the UAE. Six personal choices build a money profile, reveal a money persona, paint the visitor's future goal in the artistic style of their era, and suggest FAB products that may suit them.
+
+> **Status: concept prototype, pending FAB review.** It is not approved by First Abu Dhabi Bank. See [Before launch](#before-launch).
+
+This branch (`fab-five-eras-of-money`) adapts the *Art Through You* project on `main`. The engine is the same: chapters, then a profile, then a match, then a personalised result.
+
+## The journey
+
+1. **Five chapters, one per era of money**, each with six choices:
+   - **The Age of Trade** (c. 2500 BCE): copper trade from ancient Magan.
+   - **The Pearling Era** (late 19th to early 20th century): advances, debt and the diving season.
+   - **A Crossroads of Currencies** (mid-20th century): thalers, rupees and the Gulf rupee.
+   - **The Dirham** (1973 onwards): a currency for a new nation.
+   - **Digital Money** (today): cards, apps, Jaywan and the Digital Dirham.
+2. **A final reflection** set today: "What would you most like your money to make possible?" There are six goals: a home, travel, children's education, financial freedom, a business, or giving back.
+3. **Results:**
+   - The visitor's money persona, money profile, matched era and strongest quality.
+   - Their goal, painted in their era's style, with an explanation of how each choice shaped it.
+   - Three indicative FAB products for their persona, with FAB's own disclaimer.
+   - Their five journey moments.
+   - Download, share and start-again actions.
+
+## How matching works
+
+- **Points:** every answer, all six, adds 0–3 points to five qualities: **Security, Growth, Lifestyle, Planning and Family & community**.
+- **Scores (0–100):** a score is the share of all possible journeys that score lower on that quality.
+- **Persona:** the visitor gets the persona whose pattern their profile matches most closely. The personas are The Trader, The Steady Saver, The Explorer, The Guardian and The Future Maker.
+- **Balance:** across all 46,656 possible journeys, each persona wins 16–23% of the time.
+- **Code:** the points and patterns are in `src/lib/quiz.ts`, and the product matches are in `src/lib/fab-products.ts`.
+
+## Privacy by design
+
+- No financial details are asked (no salary, balances or account numbers). The only personal input is a first name.
+- Progress is stored only in the visitor's browser (`localStorage`). Nothing is sent to a database.
+- Image prompts sent to the image service contain only the choices, never the visitor's name.
+- The original project's photo upload was removed for this use case. Sending customers' face images to a third-party AI service needs FAB data-protection approval first.
 
 ## Run locally
 
@@ -8,72 +43,35 @@ Requirements: Node.js 20+ and npm.
 
 ```bash
 npm install
-cp .env.example .env.local
+cp .env.example .env.local   # add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN
 npm run dev
 ```
 
-Open http://localhost:3000. The app works in **Demo Mode** without API keys. Progress is stored in the browser's local storage.
+Open http://localhost:3000. Without Cloudflare keys, the journey still works and shows clearly labelled preview pictures. Add `?demo` to the URL to skip image generation entirely (useful for presentations).
 
-## AI setup
+Images come from Cloudflare Workers AI (FLUX.1 schnell): one for the visitor's future goal, plus one per chapter for the journey cards (six per visitor). Gemini is not used on this branch.
 
-The app uses Gemini for text and Cloudflare Workers AI for images.
+## Before launch
 
-Add these server-side keys to `.env.local`:
+This prototype is built to be ready for FAB's review, not to bypass it. Before any customer sees it:
 
-```env
-GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-3.1-flash-lite
-CLOUDFLARE_ACCOUNT_ID=your_cloudflare_account_id
-CLOUDFLARE_API_TOKEN=your_workers_ai_api_token
-```
-
-- **Gemini** writes personalised chapters and adaptive reflection questions.
-- **Cloudflare Workers AI FLUX.1 schnell** generates era artwork. The Workers AI Free plan includes 10,000 Neurons per day; usage beyond the free allocation requires a paid Workers plan.
-- **Cloudflare Stable Diffusion 1.5 img2img** creates the four-timeline portrait sheet from the uploaded portrait. This model is currently listed as beta and at $0.00 per step; availability and limits can change. Its identity preservation is less reliable than the former Gemini image model.
-
-To create Cloudflare credentials, open **AI > Workers AI > Use REST API** in the Cloudflare dashboard, select **Create a Workers AI API Token**, and copy the Account ID. If creating a token manually, grant **Workers AI - Read** and **Workers AI - Edit** permissions. Add both values to Vercel under Project Settings > Environment Variables (Production, Preview and Development), then redeploy.
-
-Never put secret keys in `NEXT_PUBLIC_` variables or commit `.env.local`.
-
-## Persistence
-
-The initial MVP persists the complete journey in browser local storage, which makes the demo easy to run without infrastructure. The Supabase migration in `supabase/migrations/001_initial.sql` defines the remote schema for the next integration step. Before enabling remote persistence, add per-journey ownership, appropriate Row Level Security policies and server-side writes. The service-role key must remain server-only.
-
-## Deploy to Vercel
-
-1. Push this repository to GitHub.
-2. In Vercel, select **Add New → Project** and import `Chimpfreak/ArtThroughYou`.
-3. Keep the framework preset as Next.js and the root directory as `.`.
-4. Add `GEMINI_API_KEY`, `GEMINI_MODEL`, `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_API_TOKEN` as environment variables.
-5. Deploy. Demo Mode works without these keys.
-
-A GitHub push does not itself publish a Next.js app. Vercel must be connected and the deployment must complete successfully.
+- **Compliance and legal:** approve the product matching logic, every product summary, eligibility note and the disclaimer wording. Confirm whether persona-based suggestions are acceptable under CBUAE consumer-protection rules. Loans and Elite products are deliberately excluded from matching (`src/lib/fab-products.ts`).
+- **Product data:** FAB to confirm product names and descriptions (read from bankfab.com in November 2026), and supply direct product-page URLs (category pages are used for now). Rates and fees are deliberately not shown.
+- **History:** fact-check every historical note in `src/lib/eras.ts`, ideally with a historian, and replace the Wikipedia sources with authoritative ones.
+- **Brand:** replace the placeholder colour tokens in `src/app/globals.css` and the text "FAB" mark with FAB's official brand assets.
+- **Arabic:** add a full Arabic version with right-to-left layout.
+- **AI imagery:** approve the use of AI-generated images for customers, and the image provider's data handling. Review image prompts for cultural sensitivity.
+- **Hosting and security:** deploy on FAB-approved infrastructure, and add rate limiting to `/api/artwork`.
+- **Accessibility:** run an audit against FAB's accessibility statement.
 
 ## Project structure
 
 ```text
-src/app/                 Next.js pages and API routes
-src/app/api/story/       Gemini narrative endpoint
-src/app/api/question/    Gemini adaptive-question endpoint
-src/app/api/timelines/   Cloudflare identity-guided image endpoint
-src/lib/gemini.ts        Shared Gemini text API helper
-src/lib/cloudflare-ai.ts Shared Cloudflare Workers AI image helper
-src/app/api/artwork/     Cloudflare FLUX image-generation endpoint
-src/lib/eras.ts          Curated era configuration and historical notes
-src/lib/types.ts         Journey and memory types
-supabase/migrations/     Initial database schema
+src/app/page.tsx           The journey and results UI
+src/app/api/artwork/       Cloudflare FLUX image endpoint
+src/lib/eras.ts            The five eras of money: scenes, questions, choices, historical notes
+src/lib/quiz.ts            Money profile, personas, goals, matching and image prompts
+src/lib/fab-products.ts    Indicative FAB product matches and disclaimer
+src/lib/cloudflare-ai.ts   Cloudflare Workers AI helper
+src/lib/types.ts           Saved session type
 ```
-
-## Current MVP scope
-
-- Five fixed historical eras and curated historical context.
-- Six distinct choices per chapter, with varied ordering.
-- Persistent journey state and evolving symbol/theme memory.
-- Gemini-generated adaptive questions and personalised stories.
-- Cloudflare-generated era artwork and four parallel-life portrait sheet, with curated demo fallbacks when image services are not configured.
-- Final chronological gallery and print stylesheet.
-- Local browser persistence and AI API endpoints.
-
-## Historical note
-
-The narrative is fictional. Historical context is presented separately and points to institutional collection/learning resources. Review and replace/augment references with specific object or article citations before formal academic submission.
